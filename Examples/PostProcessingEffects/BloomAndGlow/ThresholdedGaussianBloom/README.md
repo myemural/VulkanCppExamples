@@ -52,11 +52,11 @@ In this example, a classic thresholded bloom effect has been applied to the HDR 
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                                       | Status             | Notes                |
+|-----------------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/BloomAndGlow/ThresholdedGaussianBloom/glsl) | :white_check_mark: |                      |
+| HLSL                                                                              | :x:                | Will be implemented. |
+| Slang                                                                             | :x:                | Will be implemented. |
 
 ## Theoretical Background
 

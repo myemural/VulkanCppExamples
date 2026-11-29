@@ -45,11 +45,11 @@ In this example, the physically based mip-chain bloom has been extended with two
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                            | Status             | Notes                |
+|------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/BloomAndGlow/BloomLensDirt/glsl) | :white_check_mark: |                      |
+| HLSL                                                                   | :x:                | Will be implemented. |
+| Slang                                                                  | :x:                | Will be implemented. |
 
 ## Theoretical Background
 

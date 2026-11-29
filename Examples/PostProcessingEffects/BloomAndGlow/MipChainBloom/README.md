@@ -42,11 +42,11 @@ In this example, a physically based bloom effect has been implemented with a mip
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                            | Status             | Notes                |
+|------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/BloomAndGlow/MipChainBloom/glsl) | :white_check_mark: |                      |
+| HLSL                                                                   | :x:                | Will be implemented. |
+| Slang                                                                  | :x:                | Will be implemented. |
 
 ## Theoretical Background
 
