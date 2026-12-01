@@ -43,11 +43,11 @@ In this example, a per-object motion blur effect has been implemented with a vel
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                                          | Status             | Notes                |
+|--------------------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/BlurAndMotionEffects/PerObjectMotionBlur/glsl) | :white_check_mark: |                      |
+| HLSL                                                                                 | :x:                | Will be implemented. |
+| Slang                                                                                | :x:                | Will be implemented. |
 
 ## Theoretical Background
 

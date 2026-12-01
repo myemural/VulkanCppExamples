@@ -42,11 +42,11 @@ In this example, a camera motion blur effect has been implemented with depth rep
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                                       | Status             | Notes                |
+|-----------------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/BlurAndMotionEffects/CameraMotionBlur/glsl) | :white_check_mark: |                      |
+| HLSL                                                                              | :x:                | Will be implemented. |
+| Slang                                                                             | :x:                | Will be implemented. |
 
 ## Theoretical Background
 

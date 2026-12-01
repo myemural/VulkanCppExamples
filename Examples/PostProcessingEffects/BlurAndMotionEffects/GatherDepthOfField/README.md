@@ -46,11 +46,11 @@ In this example, a gather-based depth of field (DoF) effect has been implemented
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                                         | Status             | Notes                |
+|-------------------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/BlurAndMotionEffects/GatherDepthOfField/glsl) | :white_check_mark: |                      |
+| HLSL                                                                                | :x:                | Will be implemented. |
+| Slang                                                                               | :x:                | Will be implemented. |
 
 ## Theoretical Background
 
