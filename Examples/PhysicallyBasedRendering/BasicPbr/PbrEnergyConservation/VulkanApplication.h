@@ -45,6 +45,8 @@ private:
 
     void BuildScene();
 
+    void CreateDescriptorSets() const;
+
     void UpdateDescriptorSets() const;
 
     void InitInputSystem();

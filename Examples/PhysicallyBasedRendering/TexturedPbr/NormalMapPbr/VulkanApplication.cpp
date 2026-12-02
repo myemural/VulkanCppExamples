@@ -16,6 +16,7 @@
 #include "ShaderLoader.h"
 #include "TextureLoader.h"
 #include "TimeUtils.h"
+#include "VulkanHelpers.h"
 #include "VulkanShaderModule.h"
 
 namespace examples::physically_based_rendering::textured_pbr::normal_map_pbr
@@ -42,7 +43,8 @@ bool VulkanApplication::Init()
         InitAssetManager();
         CreateInitialResources();
         BuildScene();
-        CreateAndUpdateDescriptorSets();
+        CreateDescriptorSets();
+        UpdateDescriptorSets();
 
         InitInputSystem();
 
@@ -231,64 +233,53 @@ void VulkanApplication::BuildScene()
     scene_->AddRootObject(rootObject);
 }
 
-void VulkanApplication::CreateAndUpdateDescriptorSets() const
+void VulkanApplication::CreateDescriptorSets() const
 {
-    // Create descriptor sets
-    const auto combinedImageSamplerCount = scene_->GetGpuImageStorage().GetTextureCount();
+    const auto sceneTextureCount = scene_->GetGpuImageStorage().GetTextureCount();
+    std::vector<DescriptorResourceCreateInfo::Layout> descriptorSetLayouts;
+    descriptorSetLayouts.push_back(
+            {.name = kMainDescSetLayout,
+             .bindings = {
+                 {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT},
+                 {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT},
+                 {2, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT},
+                 {3, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, sceneTextureCount, VK_SHADER_STAGE_FRAGMENT_BIT}}});
+
+    std::vector<DescriptorResourceCreateInfo::DescriptorSet> descriptorSets;
+    descriptorSets.push_back({.name = kMainDescSet, .layoutName = kMainDescSetLayout});
+
     const DescriptorResourceCreateInfo descriptorResourceCreateInfo = {
-        .maxSets = 1,
+        .maxSets = static_cast<std::uint32_t>(descriptorSets.size()),
         .poolSizes = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2},
                       {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1},
-                      {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, combinedImageSamplerCount}},
-        .layouts = {{.name = kMainDescSetLayout,
-                     .bindings = {{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr},
-                                  {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-                                  {2, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-                                  {3, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, combinedImageSamplerCount,
-                                   VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}}}},
-        .descriptorSets = {{.name = kMainDescSet, .layoutName = kMainDescSetLayout}}};
+                      {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, sceneTextureCount}},
+        .layouts = descriptorSetLayouts,
+        .descriptorSets = descriptorSets};
 
     resources_->CreateDescriptorSets(descriptorResourceCreateInfo);
+}
 
-    std::vector<VkDescriptorBufferInfo> storageTransformBufferInfos;
-    storageTransformBufferInfos.emplace_back(scene_->GetTransformStorageBuffer()->GetHandle(), 0, VK_WHOLE_SIZE);
+void VulkanApplication::UpdateDescriptorSets() const
+{
+    // Descriptor buffer info vectors
+    const auto storageTransformBufferInfos = MakeSingleDescBufferInfo(scene_->GetTransformStorageBuffer());
+    const auto storageMaterialBufferInfos = MakeSingleDescBufferInfo(scene_->GetMaterialStorageBuffer());
+    const auto lightUboInfos = MakeSingleDescBufferInfo(resources_->GetBuffer(kLightUniformBuffer));
 
-    std::vector<VkDescriptorBufferInfo> storageMaterialBufferInfos;
-    storageMaterialBufferInfos.emplace_back(scene_->GetMaterialStorageBuffer()->GetHandle(), 0, VK_WHOLE_SIZE);
+    // Descriptor image info vectors
+    const auto materialImageInfos = scene_->GetGpuImageStorage().GetDescriptorImageInfos();
 
-    std::vector<VkDescriptorBufferInfo> lightUboInfos;
-    lightUboInfos.emplace_back(resources_->GetBuffer(kLightUniformBuffer)->GetHandle(), 0, VK_WHOLE_SIZE);
+    std::vector<BufferWriteRequest> bufferWriteRequests;
+    std::vector<ImageWriteRequest> imageWriteRequests;
 
-    auto descriptorImageInfos = scene_->GetGpuImageStorage().GetDescriptorImageInfos();
+    // For kMainDescSet
+    bufferWriteRequests.emplace_back(kMainDescSet, 0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, storageTransformBufferInfos);
+    bufferWriteRequests.emplace_back(kMainDescSet, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, storageMaterialBufferInfos);
+    bufferWriteRequests.emplace_back(kMainDescSet, 2, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, lightUboInfos);
+    imageWriteRequests.emplace_back(kMainDescSet, 3, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, materialImageInfos);
 
-    BufferWriteRequest objectStorageTransformBufferRequest;
-    objectStorageTransformBufferRequest.descriptorSetName = kMainDescSet;
-    objectStorageTransformBufferRequest.bindingIndex = 0;
-    objectStorageTransformBufferRequest.buffers = storageTransformBufferInfos;
-    objectStorageTransformBufferRequest.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-
-    BufferWriteRequest objectStorageMaterialBufferRequest;
-    objectStorageMaterialBufferRequest.descriptorSetName = kMainDescSet;
-    objectStorageMaterialBufferRequest.bindingIndex = 1;
-    objectStorageMaterialBufferRequest.buffers = storageMaterialBufferInfos;
-    objectStorageMaterialBufferRequest.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-
-    BufferWriteRequest lightUboRequest;
-    lightUboRequest.descriptorSetName = kMainDescSet;
-    lightUboRequest.bindingIndex = 2;
-    lightUboRequest.buffers = lightUboInfos;
-    lightUboRequest.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-
-    ImageWriteRequest textureUpdateRequest;
-    textureUpdateRequest.descriptorSetName = kMainDescSet;
-    textureUpdateRequest.bindingIndex = 3;
-    textureUpdateRequest.images = descriptorImageInfos;
-    textureUpdateRequest.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-
-    const DescriptorUpdateInfo descriptorSetUpdateInfo = {.bufferWriteRequests = {objectStorageTransformBufferRequest,
-                                                                                  objectStorageMaterialBufferRequest,
-                                                                                  lightUboRequest},
-                                                          .imageWriteRequests = {textureUpdateRequest}};
+    const DescriptorUpdateInfo descriptorSetUpdateInfo = {.bufferWriteRequests = bufferWriteRequests,
+                                                          .imageWriteRequests = imageWriteRequests};
 
     resources_->UpdateDescriptorSet(descriptorSetUpdateInfo);
 }
