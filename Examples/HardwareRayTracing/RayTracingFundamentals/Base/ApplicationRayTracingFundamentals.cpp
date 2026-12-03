@@ -180,9 +180,13 @@ void ApplicationRayTracingFundamentals::CreateDefaultLogicalDevice()
     }
 
     // Enable required features
+    VkPhysicalDeviceVulkan11Features vulkan11Features{};
+    vulkan11Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
+    vulkan11Features.shaderDrawParameters = VK_TRUE;
+
     VkPhysicalDeviceVulkan12Features vulkan12Features{};
     vulkan12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
-    vulkan12Features.pNext = nullptr;
+    vulkan12Features.pNext = &vulkan11Features;
     vulkan12Features.bufferDeviceAddress = VK_TRUE;
     vulkan12Features.scalarBlockLayout = VK_TRUE;
     vulkan12Features.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;

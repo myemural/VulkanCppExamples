@@ -99,7 +99,20 @@ function(compile_shaders_for_target TARGET_NAME)
             get_filename_component(FILE_NAME ${SHADER} NAME)
             string(REPLACE ".hlsl" "" FILE_BASE ${FILE_NAME})
 
+            # Ray queries need shader model 6.5 and Vulkan 1.2 environment
+            file(STRINGS "${SHADER}" RAY_QUERY_LINES REGEX "RayQuery<")
+
             # Stage detection: vs=vertex, ps=pixel, cs=compute, etc.
+            # Ray tracing stages keep GLSL style names (rgen, rmiss, rchit, rahit, rint, rcall) and are compiled as
+            # shader libraries (lib_6_3), so their entry points are selected with [shader("...")] attributes
+            set(HLSL_SHADER_MODEL 6_0)
+            set(HLSL_ENTRY_ARGS -E main)
+            set(HLSL_TARGET_ENV_ARGS "")
+            if (RAY_QUERY_LINES)
+                set(HLSL_SHADER_MODEL 6_5)
+                set(HLSL_TARGET_ENV_ARGS -fspv-target-env=vulkan1.2)
+            endif()
+
             if(FILE_NAME MATCHES "\\.vs\\.")
                 string(REPLACE ".vs" ".vert" FILE_BASE ${FILE_BASE})
                 set(STAGE vs)
@@ -124,6 +137,11 @@ function(compile_shaders_for_target TARGET_NAME)
             elseif(FILE_NAME MATCHES "\\.as\\.")
                 string(REPLACE ".as" ".task" FILE_BASE ${FILE_BASE})
                 set(STAGE as)
+            elseif(FILE_NAME MATCHES "\\.(rgen|rmiss|rchit|rahit|rint|rcall)\\.")
+                set(STAGE lib)
+                set(HLSL_SHADER_MODEL 6_3)
+                set(HLSL_ENTRY_ARGS "")
+                set(HLSL_TARGET_ENV_ARGS -fspv-target-env=vulkan1.2)
             else()
                 message(FATAL_ERROR "HLSL shader stage not recognized: ${FILE_NAME}")
             endif()
@@ -133,7 +151,7 @@ function(compile_shaders_for_target TARGET_NAME)
             add_custom_command(
                     OUTPUT "${HLSL_SPIRV_SHADER_PATH}"
                     COMMAND ${CMAKE_COMMAND} -E echo "Started compiling for ${FILE_NAME}"
-                    COMMAND "$ENV{VULKAN_SDK}/bin/dxc" -spirv -T ${STAGE}_6_0 -E main "${SHADER}" -Fo "${HLSL_SPIRV_SHADER_PATH}"
+                    COMMAND "$ENV{VULKAN_SDK}/bin/dxc" -spirv -T ${STAGE}_${HLSL_SHADER_MODEL} ${HLSL_ENTRY_ARGS} ${HLSL_TARGET_ENV_ARGS} "${SHADER}" -Fo "${HLSL_SPIRV_SHADER_PATH}"
                     COMMAND ${CMAKE_COMMAND} -E echo "Compilation finished for ${FILE_NAME} -> ${HLSL_SPIRV_SHADER_PATH}"
                     DEPENDS "${SHADER}"
                     COMMENT "Compiling HLSL shader ${FILE_NAME}"
@@ -154,6 +172,13 @@ function(compile_shaders_for_target TARGET_NAME)
             get_filename_component(FILE_NAME ${SHADER} NAME)
             string(REPLACE ".slang" "" FILE_BASE ${FILE_NAME})
 
+            # Ray tracing stages and ray queries need SPIR-V 1.4
+            file(STRINGS "${SHADER}" RAY_QUERY_LINES REGEX "RayQuery<")
+            set(SLANG_PROFILE spirv_1_3)
+            if (RAY_QUERY_LINES)
+                set(SLANG_PROFILE spirv_1_4)
+            endif()
+
             # Stage detection: vert=vertex, frag=fragment, comp=compute, etc.
             if(FILE_NAME MATCHES "\\.vert\\.")
                 set(STAGE vertex)
@@ -171,17 +196,36 @@ function(compile_shaders_for_target TARGET_NAME)
                 set(STAGE mesh)
             elseif(FILE_NAME MATCHES "\\.task\\.")
                 set(STAGE amplification)
+                set(SLANG_PROFILE spirv_1_4)
+            elseif(FILE_NAME MATCHES "\\.rgen\\.")
+                set(STAGE raygeneration)
+                set(SLANG_PROFILE spirv_1_4)
+            elseif(FILE_NAME MATCHES "\\.rmiss\\.")
+                set(STAGE miss)
+                set(SLANG_PROFILE spirv_1_4)
+            elseif(FILE_NAME MATCHES "\\.rchit\\.")
+                set(STAGE closesthit)
+                set(SLANG_PROFILE spirv_1_4)
+            elseif(FILE_NAME MATCHES "\\.rahit\\.")
+                set(STAGE anyhit)
+                set(SLANG_PROFILE spirv_1_4)
+            elseif(FILE_NAME MATCHES "\\.rint\\.")
+                set(STAGE intersection)
+                set(SLANG_PROFILE spirv_1_4)
+            elseif(FILE_NAME MATCHES "\\.rcall\\.")
+                set(STAGE callable)
+                set(SLANG_PROFILE spirv_1_4)
             else()
                 message(FATAL_ERROR "Slang shader stage not recognized: ${FILE_NAME}")
             endif()
 
             set(SLANG_SPIRV_SHADER_PATH "${SLANG_SPIRV_OUTPUT_DIR}/${FILE_BASE}.spv")
 
-            ### NOTE: For now use SPIR-V 1.3 version
+            ### NOTE: SPIR-V 1.3 is used except ray tracing stages and ray queries (SPIR-V 1.4)
             add_custom_command(
                     OUTPUT "${SLANG_SPIRV_SHADER_PATH}"
                     COMMAND ${CMAKE_COMMAND} -E echo "Started compiling Slang shader for ${FILE_NAME}"
-                    COMMAND "$ENV{VULKAN_SDK}/bin/slangc" "${SHADER}" -entry main -stage ${STAGE} -target spirv -profile spirv_1_3 -o "${SLANG_SPIRV_SHADER_PATH}"
+                    COMMAND "$ENV{VULKAN_SDK}/bin/slangc" "${SHADER}" -entry main -stage ${STAGE} -target spirv -profile ${SLANG_PROFILE} -o "${SLANG_SPIRV_SHADER_PATH}"
                     COMMAND ${CMAKE_COMMAND} -E echo "Compilation finished for ${FILE_NAME} -> ${SLANG_SPIRV_SHADER_PATH}"
                     DEPENDS "${SHADER}"
                     COMMENT "Compiling Slang shader ${FILE_NAME}"
