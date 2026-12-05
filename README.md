@@ -351,6 +351,7 @@ Every example has its own directory and CMake target. You can build what you wan
 
 - **[Ray Tracing Fundamentals](/Examples/HardwareRayTracing/RayTracingFundamentals)**
   - [Drawing a Triangle with Ray Tracing Pipeline](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedTriangle)
+  - [Ray Tracing a Cube with Camera Control](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedCube)
 
 ## Environment Support
 
