@@ -43,11 +43,11 @@ In this example, screen-space outlines have been implemented with Sobel edge det
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                                                 | Status             | Notes                |
+|---------------------------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/StylizationAndImageEffects/EdgeDetectionOutline/glsl) | :white_check_mark: |                      |
+| HLSL                                                                                        | :x:                | Will be implemented. |
+| Slang                                                                                       | :x:                | Will be implemented. |
 
 ## Theoretical Background
 

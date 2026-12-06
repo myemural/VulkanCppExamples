@@ -43,11 +43,11 @@ In this example, cel shading has been implemented in the light pass with a toon 
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                                       | Status             | Notes                |
+|-----------------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/StylizationAndImageEffects/CelShading/glsl) | :white_check_mark: |                      |
+| HLSL                                                                              | :x:                | Will be implemented. |
+| Slang                                                                             | :x:                | Will be implemented. |
 
 ## Theoretical Background
 
