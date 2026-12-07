@@ -5,3 +5,5 @@ include_directories(Base)
 
 add_subdirectory(RayTracedTriangle)
 add_subdirectory(RayTracedCube)
+add_subdirectory(MultipleTlasInstances)
+add_subdirectory(RayTracedMaterialsBasic)
