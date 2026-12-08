@@ -14,6 +14,10 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `MultipleTlasInstances`
 4. [Per-Object Materials with Same Closest-Hit Shader](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedMaterialsBasic)
    - `RayTracedMaterialsBasic`
+5. [Using Different Hit Groups in SBT Records](/Examples/HardwareRayTracing/RayTracingFundamentals/DifferentHitGroupsSbt)
+   - `DifferentHitGroupsSbt`
+6. [Basic Texturing in Closest-Hit Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedBasicTextures)
+   - `RayTracedBasicTextures`
 
 ## Architecture of the Subsection
 

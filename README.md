@@ -354,6 +354,8 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Ray Tracing a Cube with Camera Control](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedCube)
   - [Multiple Objects with TLAS Instances](/Examples/HardwareRayTracing/RayTracingFundamentals/MultipleTlasInstances)
   - [Per-Object Materials with Same Closest-Hit Shader](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedMaterialsBasic)
+  - [Using Different Hit Groups in SBT Records](/Examples/HardwareRayTracing/RayTracingFundamentals/DifferentHitGroupsSbt)
+  - [Basic Texturing in Closest-Hit Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedBasicTextures)
 
 ## Environment Support
 
