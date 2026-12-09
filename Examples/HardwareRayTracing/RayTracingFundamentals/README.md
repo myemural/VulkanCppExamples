@@ -18,6 +18,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `DifferentHitGroupsSbt`
 6. [Basic Texturing in Closest-Hit Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedBasicTextures)
    - `RayTracedBasicTextures`
+7. [Alpha-Tested Cutout Transparency with Any-Hit Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/AnyHitCutout)
+   - `AnyHitCutout`
 
 ## Architecture of the Subsection
 
