@@ -357,6 +357,7 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Using Different Hit Groups in SBT Records](/Examples/HardwareRayTracing/RayTracingFundamentals/DifferentHitGroupsSbt)
   - [Basic Texturing in Closest-Hit Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/RayTracedBasicTextures)
   - [Alpha-Tested Cutout Transparency with Any-Hit Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/AnyHitCutout)
+  - [Material Variations with Callable Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/CallableShaders)
 
 ## Environment Support
 

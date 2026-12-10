@@ -20,6 +20,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `RayTracedBasicTextures`
 7. [Alpha-Tested Cutout Transparency with Any-Hit Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/AnyHitCutout)
    - `AnyHitCutout`
+8. [Material Variations with Callable Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/CallableShaders)
+   - `CallableShaders`
 
 ## Architecture of the Subsection
 
