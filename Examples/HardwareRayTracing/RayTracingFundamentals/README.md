@@ -22,6 +22,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `AnyHitCutout`
 8. [Material Variations with Callable Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/CallableShaders)
    - `CallableShaders`
+9. [Analytic Spheres with Intersection Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/IntersectionShaderSpheres)
+   - `IntersectionShaderSpheres`
 
 ## Architecture of the Subsection
 
