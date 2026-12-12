@@ -359,6 +359,7 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Alpha-Tested Cutout Transparency with Any-Hit Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/AnyHitCutout)
   - [Material Variations with Callable Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/CallableShaders)
   - [Analytic Spheres with Intersection Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/IntersectionShaderSpheres)
+  - [Inline Ray Tracing with Ray Queries](/Examples/HardwareRayTracing/RayTracingFundamentals/RayQueryBasics)
 
 ## Environment Support
 

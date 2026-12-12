@@ -24,6 +24,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `CallableShaders`
 9. [Analytic Spheres with Intersection Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/IntersectionShaderSpheres)
    - `IntersectionShaderSpheres`
+10. [Inline Ray Tracing with Ray Queries](/Examples/HardwareRayTracing/RayTracingFundamentals/RayQueryBasics)
+    - `RayQueryBasics`
 
 ## Architecture of the Subsection
 
