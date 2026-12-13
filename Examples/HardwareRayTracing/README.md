@@ -5,3 +5,7 @@ This section contains Vulkan examples that related to hardware-accelerated real-
 ## [Ray Tracing Fundamentals](/Examples/HardwareRayTracing/RayTracingFundamentals)
 
 TBD
+
+## [Acceleration Structure Management](/Examples/HardwareRayTracing/AccelerationStructureManagement)
+
+TBD

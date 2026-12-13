@@ -117,6 +117,13 @@ public:
      */
     [[nodiscard]] std::vector<MaterialComponent> GetEnabledMaterialComponents() const;
 
+    /**
+     * @brief Get vertex count of a allocated mesh.
+     * @param meshGpu GPU representation of the mesh
+     * @return Vertex count of the mesh.
+     */
+    [[nodiscard]] std::uint32_t GetMeshVertexCount(const MeshGpu& meshGpu) const;
+
 private:
     MeshGpu AllocateMeshGpuInternal(const MeshPrimitive& meshPrimitive);
 
@@ -130,6 +137,7 @@ private:
 
     std::uint32_t globalBufferPos_ = 0;
     std::unordered_map<std::string, MeshGpu> meshCache_;
+    std::unordered_map<std::uint32_t, std::uint32_t> meshVertexCounts_;
 };
 
 } // namespace common::scene

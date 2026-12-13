@@ -360,6 +360,8 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Material Variations with Callable Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/CallableShaders)
   - [Analytic Spheres with Intersection Shaders](/Examples/HardwareRayTracing/RayTracingFundamentals/IntersectionShaderSpheres)
   - [Inline Ray Tracing with Ray Queries](/Examples/HardwareRayTracing/RayTracingFundamentals/RayQueryBasics)
+- **[Acceleration Structure Management](/Examples/HardwareRayTracing/AccelerationStructureManagement)**
+  - [Building Scenes with Ray Tracing Pipeline](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracedScene)
 
 ## Environment Support
 

@@ -17,6 +17,7 @@
 
 #include "CoreDefines.h"
 #include "ResourceManager.h"
+#include "SceneAccelerationStructureStorage.h"
 #include "SceneConfig.h"
 #include "SceneGpuImageStorage.h"
 #include "SceneObject.h"
@@ -73,6 +74,27 @@ public:
      */
     [[nodiscard]] std::shared_ptr<SceneObject> FindObjectByName(const std::string& name) const;
 
+    /**
+     * @brief Records the build commands of the scene acceleration structures (one BLAS for each unique mesh and one
+     *        TLAS for all renderable objects). It must be called once, after the scene is built. Requires
+     *        enableRayTracingSupport in the scene config. A barrier is needed before the commands that read the TLAS.
+     * @param cmdBuffer Command buffer that the build commands will be recorded.
+     */
+    void BuildAccelerationStructures(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer) const;
+
+    /**
+     * @brief Get the top-level acceleration structure of the scene. Instance custom index of each instance is the
+     *        object ID of the object, so it can be used to index the transform, material and geometry info buffers.
+     * @return Shared pointer to the top-level acceleration structure.
+     */
+    [[nodiscard]] std::shared_ptr<vulkan_wrapper::VulkanAccelerationStructure> GetTopLevelAccelerationStructure() const;
+
+    /**
+     * @brief Get the geometry info storage buffer (SceneGeometryInfoGpu array, indexed by object ID).
+     * @return Shared pointer to the geometry info storage buffer.
+     */
+    [[nodiscard]] std::shared_ptr<vulkan_wrapper::VulkanBuffer> GetGeometryInfoStorageBuffer() const;
+
     [[nodiscard]] std::uint32_t GetAttributeCount() const;
 
     [[nodiscard]] std::vector<VkVertexInputBindingDescription> GetBindingDescriptions() const;
@@ -106,6 +128,7 @@ private:
     std::vector<std::shared_ptr<SceneObject>> rootObjects_;
     std::unique_ptr<SceneGpuBufferStorage> gpuBufferStorage_;
     std::unique_ptr<SceneGpuImageStorage> gpuImageStorage_;
+    std::unique_ptr<SceneAccelerationStructureStorage> accelerationStructureStorage_;
 };
 
 } // namespace common::scene

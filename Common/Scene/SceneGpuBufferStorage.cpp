@@ -80,10 +80,15 @@ SceneGpuBufferStorage::SceneGpuBufferStorage(vulkan_framework::ResourceManager& 
                                              const SceneConfig& sceneConfig)
     : resourceManager_{resourceManager}, sceneConfig_(sceneConfig)
 {
+    VkBufferUsageFlags geometryBufferUsage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+    if (sceneConfig.enableRayTracingSupport) {
+        geometryBufferUsage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
+                               VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    }
+
     vulkan_framework::ResourceDescriptor resourceCreateInfo;
 
-    resourceCreateInfo.buffers = {{kGeometryBufferName, kBufferSizeInBytes,
-                                   VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+    resourceCreateInfo.buffers = {{kGeometryBufferName, kBufferSizeInBytes, geometryBufferUsage,
                                    VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT},
                                   {kTransformStorageBufferName, kBufferSizeInBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                                    VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT},
@@ -216,6 +221,15 @@ std::vector<MaterialComponent> SceneGpuBufferStorage::GetEnabledMaterialComponen
     return sceneConfig_.enabledMaterialComponents;
 }
 
+std::uint32_t SceneGpuBufferStorage::GetMeshVertexCount(const MeshGpu& meshGpu) const
+{
+    if (!meshVertexCounts_.contains(meshGpu.indexOffset)) {
+        throw std::runtime_error("Mesh is not allocated in the scene geometry buffer!");
+    }
+
+    return meshVertexCounts_.at(meshGpu.indexOffset);
+}
+
 MeshGpu SceneGpuBufferStorage::AllocateMeshGpuInternal(const MeshPrimitive& meshPrimitive)
 {
     // Check cache first for avoid duplicate GPU allocations
@@ -268,6 +282,9 @@ MeshGpu SceneGpuBufferStorage::AllocateMeshGpuInternal(const MeshPrimitive& mesh
     resourceManager_.SetBuffer(kGeometryBufferName, &indicesAccessor.bufferView.data[start], totalSize,
                                meshGpu.indexOffset, false);
     meshGpu.indexCount = length;
+
+    meshVertexCounts_[meshGpu.indexOffset] =
+            static_cast<std::uint32_t>(meshPrimitive.attributes.at(AttributeType::POSITION).count);
 
     // Align global buffer position with 4
     globalBufferPos_ = (globalBufferPos_ + 3) & ~3;

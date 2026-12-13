@@ -49,6 +49,7 @@ struct COMMON_API SceneConfig
     std::uint32_t primitiveSectorCount = 24U;
     std::shared_ptr<vulkan_wrapper::VulkanCommandPool> imageTransferCmdPool;
     std::shared_ptr<vulkan_wrapper::VulkanQueue> imageTransferQueue;
+    bool enableRayTracingSupport = false;
 };
 
 /**

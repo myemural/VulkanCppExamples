@@ -17,6 +17,11 @@ Scene::Scene(vulkan_framework::ResourceManager& resourceManager, const SceneConf
 {
     gpuBufferStorage_ = std::make_unique<SceneGpuBufferStorage>(resourceManager, config);
     gpuImageStorage_ = std::make_unique<SceneGpuImageStorage>(resourceManager, config);
+
+    if (config.enableRayTracingSupport) {
+        accelerationStructureStorage_ =
+                std::make_unique<SceneAccelerationStructureStorage>(resourceManager, config, *gpuBufferStorage_);
+    }
 }
 
 std::shared_ptr<SceneObject> Scene::CreateObject(const std::string& objectName)
@@ -73,6 +78,39 @@ std::shared_ptr<SceneObject> Scene::FindObjectByName(const std::string& name) co
     }
 
     return nullptr;
+}
+
+void Scene::BuildAccelerationStructures(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer) const
+{
+    if (!accelerationStructureStorage_) {
+        throw std::runtime_error("Ray tracing support is not enabled in the scene config!");
+    }
+
+    // Flatten hierarchy
+    std::vector<std::shared_ptr<SceneObject>> objects;
+    for (auto& root: rootObjects_) {
+        CollectObjects(root, objects);
+    }
+
+    accelerationStructureStorage_->Build(cmdBuffer, objects);
+}
+
+std::shared_ptr<vulkan_wrapper::VulkanAccelerationStructure> Scene::GetTopLevelAccelerationStructure() const
+{
+    if (!accelerationStructureStorage_) {
+        throw std::runtime_error("Ray tracing support is not enabled in the scene config!");
+    }
+
+    return accelerationStructureStorage_->GetTopLevelAccelerationStructure();
+}
+
+std::shared_ptr<vulkan_wrapper::VulkanBuffer> Scene::GetGeometryInfoStorageBuffer() const
+{
+    if (!accelerationStructureStorage_) {
+        throw std::runtime_error("Ray tracing support is not enabled in the scene config!");
+    }
+
+    return accelerationStructureStorage_->GetGeometryInfoStorageBuffer();
 }
 
 std::uint32_t Scene::GetAttributeCount() const { return gpuBufferStorage_->GetAttributeCount(); }

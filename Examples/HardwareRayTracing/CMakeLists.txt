@@ -1,3 +1,4 @@
 set(CATEGORY_NAME HardwareRayTracing)
 
 add_subdirectory(RayTracingFundamentals)
+add_subdirectory(AccelerationStructureManagement)
