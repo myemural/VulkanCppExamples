@@ -182,18 +182,18 @@ void main()
 
     vec3 albedo = material.albedoColor.rgb;
     if (material.albedoMap != -1) {
-        albedo = texture(uMaterialTextures[nonuniformEXT(material.albedoMap)], uv).rgb;
+        albedo = textureLod(uMaterialTextures[nonuniformEXT(material.albedoMap)], uv, 0.0).rgb;
     }
 
     float roughness = material.roughness;
     if (material.roughnessMap != -1) {
-        roughness = texture(uMaterialTextures[nonuniformEXT(material.roughnessMap)], uv).r;
+        roughness = textureLod(uMaterialTextures[nonuniformEXT(material.roughnessMap)], uv, 0.0).r;
     }
     roughness = clamp(roughness, 0.04, 1.0);
 
     float metallic = material.metallic;
     if (material.metallicMap != -1) {
-        metallic = texture(uMaterialTextures[nonuniformEXT(material.metallicMap)], uv).r;
+        metallic = textureLod(uMaterialTextures[nonuniformEXT(material.metallicMap)], uv, 0.0).r;
     }
 
     const vec3 radiance = scene.lightColor.rgb * scene.lightColor.w;

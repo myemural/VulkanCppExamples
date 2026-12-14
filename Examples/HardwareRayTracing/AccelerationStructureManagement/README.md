@@ -8,6 +8,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
 
 1. [Building Scenes with Ray Tracing Pipeline](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracedScene)
    - `RayTracedScene`
+2. [Loading glTF Models on Ray Traced Scene](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracedGltfModel)
+   - `RayTracedGltfModel`
 
 ## Architecture of the Subsection
 
