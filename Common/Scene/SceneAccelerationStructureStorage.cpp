@@ -16,13 +16,16 @@ namespace common::scene
 
 namespace
 {
-    // Usage flags of the buffers which are read while building the acceleration structures
-    constexpr VkBufferUsageFlags kAccelerationStructureInputUsage =
+    // Instance buffer is read while building the TLAS and written with transfer commands
+    constexpr VkBufferUsageFlags kInstanceBufferUsage =
             VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
-            VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+            VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 
     // Instance custom index is a 24-bit value
     constexpr std::uint32_t kMaxInstanceCustomIndex = (1U << 24U) - 1U;
+
+    // vkCmdUpdateBuffer can write at most 65536 bytes with one command
+    constexpr VkDeviceSize kMaxUpdateBufferSize = 65'536;
 
     /**
      * @brief Converts a glm model matrix (column-major 4x4) into the transform of an acceleration structure instance
@@ -73,7 +76,6 @@ void SceneAccelerationStructureStorage::Build(const std::shared_ptr<vulkan_wrapp
         throw std::runtime_error("Scene acceleration structures are already built!");
     }
 
-    std::vector<VkAccelerationStructureInstanceKHR> instances;
     for (const auto& object: objects) {
         // Only objects with triangle geometry can be placed into the acceleration structures
         if (!object->HasRenderable() || object->GetMeshGpu()->indexCount < 3) {
@@ -114,21 +116,21 @@ void SceneAccelerationStructureStorage::Build(const std::shared_ptr<vulkan_wrapp
         instance.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
         instance.accelerationStructureReference =
                 resourceManager_.GetAccelerationStructure(blasNames_.at(meshGpu.indexOffset))->GetDeviceAddress();
-        instances.push_back(instance);
+        instances_.push_back(instance);
+        instanceObjects_.push_back(object);
     }
 
-    if (instances.empty()) {
+    if (instances_.empty()) {
         throw std::runtime_error("Scene doesn't have any renderable object for acceleration structures!");
     }
 
-    const auto instanceBufferSize = instances.size() * sizeof(VkAccelerationStructureInstanceKHR);
-    resourceManager_.CreateBuffers({{kInstanceBufferName, instanceBufferSize, kAccelerationStructureInputUsage,
-                                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT}});
-    resourceManager_.SetBuffer(kInstanceBufferName, instances.data(), instanceBufferSize);
+    const auto instanceBufferSize = instances_.size() * sizeof(VkAccelerationStructureInstanceKHR);
+    resourceManager_.CreateBuffers(
+            {{kInstanceBufferName, instanceBufferSize, kInstanceBufferUsage, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT}});
 
     vulkan_framework::AccelerationStructureInstanceGeometry instanceGeometry;
     instanceGeometry.instanceBufferAddress = resourceManager_.GetBufferDeviceAddress(kInstanceBufferName);
-    instanceGeometry.instanceCount = static_cast<std::uint32_t>(instances.size());
+    instanceGeometry.instanceCount = static_cast<std::uint32_t>(instances_.size());
 
     vulkan_framework::AccelerationStructureResourceCreateInfo tlasCreateInfo;
     tlasCreateInfo.name = kTopLevelAccelerationStructureName;
@@ -136,6 +138,7 @@ void SceneAccelerationStructureStorage::Build(const std::shared_ptr<vulkan_wrapp
     tlasCreateInfo.buildFlags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
     tlasCreateInfo.instanceGeometry = instanceGeometry;
     resourceManager_.CreateAccelerationStructures({tlasCreateInfo});
+    RecordInstanceBufferUpload(cmdBuffer);
 
     // BLAS builds don't depend on each other (each one has its own scratch buffer), so no barrier between them
     for (const auto& blasName: blasNames_ | std::views::values) {
@@ -153,6 +156,36 @@ void SceneAccelerationStructureStorage::Build(const std::shared_ptr<vulkan_wrapp
     resourceManager_.BuildAccelerationStructure(cmdBuffer, kTopLevelAccelerationStructureName);
 
     isBuilt_ = true;
+}
+
+void
+SceneAccelerationStructureStorage::UpdateTopLevel(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer)
+{
+    if (!isBuilt_) {
+        throw std::runtime_error("Scene acceleration structures must be built before updating the TLAS!");
+    }
+
+    // Only the transforms change, BLAS references and object IDs of the instances stay same
+    for (std::size_t instanceIndex = 0; instanceIndex < instances_.size(); ++instanceIndex) {
+        instances_[instanceIndex].transform = ToTransformMatrix(instanceObjects_[instanceIndex]->GetWorldMatrix());
+    }
+
+    // Previous TLAS builds/updates (they read the instance buffer and write the TLAS and the scratch buffer) and the
+    // commands that read the TLAS (ray tracing shaders, ray queries) of the previous frames must be finished before
+    // the instance buffer and the TLAS are written again
+    VkMemoryBarrier previousAccessBarrier{};
+    previousAccessBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+    previousAccessBarrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+    previousAccessBarrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+                                          VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+    cmdBuffer->PipelineBarrier(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                               VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                               {}, {}, {previousAccessBarrier});
+
+    RecordInstanceBufferUpload(cmdBuffer);
+
+    // TLAS is rebuilt from the instances (it is cheap for a few instances and keeps the TLAS quality, unlike refitting)
+    resourceManager_.BuildAccelerationStructure(cmdBuffer, kTopLevelAccelerationStructureName);
 }
 
 std::shared_ptr<vulkan_wrapper::VulkanAccelerationStructure>
@@ -196,6 +229,29 @@ std::string SceneAccelerationStructureStorage::CreateBottomLevelAccelerationStru
     resourceManager_.CreateAccelerationStructures({blasCreateInfo});
 
     return blasName;
+}
+
+void SceneAccelerationStructureStorage::RecordInstanceBufferUpload(
+        const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer) const
+{
+    // Instance data is copied into the command buffer while recording, then written into the instance buffer in the
+    // GPU timeline (in chunks, because of the size limit of vkCmdUpdateBuffer)
+    const auto instanceBuffer = resourceManager_.GetBuffer(kInstanceBufferName);
+    const auto* instanceData = reinterpret_cast<const std::uint8_t*>(instances_.data());
+    const VkDeviceSize instanceBufferSize = instances_.size() * sizeof(VkAccelerationStructureInstanceKHR);
+
+    for (VkDeviceSize offset = 0; offset < instanceBufferSize; offset += kMaxUpdateBufferSize) {
+        const VkDeviceSize chunkSize = std::min(kMaxUpdateBufferSize, instanceBufferSize - offset);
+        cmdBuffer->UpdateBuffer(instanceBuffer, offset, chunkSize, instanceData + offset);
+    }
+
+    // TLAS build reads the instances as a shader read in the acceleration structure build stage
+    VkMemoryBarrier instanceUploadBarrier{};
+    instanceUploadBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+    instanceUploadBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    instanceUploadBarrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    cmdBuffer->PipelineBarrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                               {}, {}, {instanceUploadBarrier});
 }
 
 } // namespace common::scene

@@ -65,6 +65,14 @@ public:
                const std::vector<std::shared_ptr<SceneObject>>& objects);
 
     /**
+     * @brief Writes the current world matrices of the objects into the instances and records the TLAS rebuild commands
+     *        (with the barriers against the previous TLAS builds and readers). Objects added after build are not
+     *        included. A barrier is needed between these commands and the commands that read the TLAS.
+     * @param cmdBuffer Command buffer that the update commands will be recorded.
+     */
+    void UpdateTopLevel(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer);
+
+    /**
      * @brief Get the top-level acceleration structure of the scene.
      * @return Shared pointer to the top-level acceleration structure.
      */
@@ -77,7 +85,9 @@ public:
     [[nodiscard]] std::shared_ptr<vulkan_wrapper::VulkanBuffer> GetGeometryInfoStorageBuffer() const;
 
 private:
-    std::string CreateBottomLevelAccelerationStructure(const MeshGpu& meshGpu) const;
+    [[nodiscard]] std::string CreateBottomLevelAccelerationStructure(const MeshGpu& meshGpu) const;
+
+    void RecordInstanceBufferUpload(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer) const;
 
     static constexpr auto kGeometryInfoStorageBufferName = "SceneGeometryInfoStorageBuffer";
     static constexpr auto kInstanceBufferName = "SceneInstanceBuffer";
@@ -91,6 +101,8 @@ private:
 
     std::uint32_t positionAttributeIndex_ = UINT32_MAX;
     std::unordered_map<std::uint32_t, std::string> blasNames_;
+    std::vector<VkAccelerationStructureInstanceKHR> instances_;
+    std::vector<std::shared_ptr<SceneObject>> instanceObjects_;
     bool isBuilt_ = false;
 };
 

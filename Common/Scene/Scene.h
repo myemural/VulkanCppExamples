@@ -83,6 +83,16 @@ public:
     void BuildAccelerationStructures(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer) const;
 
     /**
+     * @brief Records the build commands that rebuild the TLAS with the current world matrices of the objects (BLASes
+     *        are not changed). It can be called every frame after BuildAccelerationStructures, in the same command
+     *        buffer before the commands that read the TLAS. Barriers against the previous frames are recorded by the
+     *        scene, so a single instance buffer and TLAS are enough with multiple frames in flight.
+     * @param cmdBuffer Command buffer that the update commands will be recorded.
+     */
+    void
+    UpdateTopLevelAccelerationStructure(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer) const;
+
+    /**
      * @brief Get the top-level acceleration structure of the scene. Instance custom index of each instance is the
      *        object ID of the object, so it can be used to index the transform, material and geometry info buffers.
      * @return Shared pointer to the top-level acceleration structure.

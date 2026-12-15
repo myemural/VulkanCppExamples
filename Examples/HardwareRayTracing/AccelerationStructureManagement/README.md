@@ -10,6 +10,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `RayTracedScene`
 2. [Loading glTF Models on Ray Traced Scene](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracedGltfModel)
    - `RayTracedGltfModel`
+3. [Dynamic TLAS Updates for Moving Objects](/Examples/HardwareRayTracing/AccelerationStructureManagement/DynamicTlasUpdates)
+   - `DynamicTlasUpdates`
 
 ## Architecture of the Subsection
 

@@ -363,6 +363,7 @@ Every example has its own directory and CMake target. You can build what you wan
 - **[Acceleration Structure Management](/Examples/HardwareRayTracing/AccelerationStructureManagement)**
   - [Building Scenes with Ray Tracing Pipeline](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracedScene)
   - [Loading glTF Models on Ray Traced Scene](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracedGltfModel)
+  - [Dynamic TLAS Updates for Moving Objects](/Examples/HardwareRayTracing/AccelerationStructureManagement/DynamicTlasUpdates)
 
 ## Environment Support
 

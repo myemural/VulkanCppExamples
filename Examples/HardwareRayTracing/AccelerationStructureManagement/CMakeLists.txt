@@ -5,3 +5,4 @@ include_directories(Base)
 
 add_subdirectory(RayTracedScene)
 add_subdirectory(RayTracedGltfModel)
+add_subdirectory(DynamicTlasUpdates)
