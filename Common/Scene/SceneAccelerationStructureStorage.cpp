@@ -226,6 +226,11 @@ std::string SceneAccelerationStructureStorage::CreateBottomLevelAccelerationStru
     blasCreateInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
     blasCreateInfo.buildFlags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
     blasCreateInfo.triangleGeometries = {triangleGeometry};
+
+    if (sceneConfig_.enableRayTracingPositionFetch) {
+        blasCreateInfo.buildFlags |= VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_DATA_ACCESS_BIT_KHR;
+    }
+
     resourceManager_.CreateAccelerationStructures({blasCreateInfo});
 
     return blasName;

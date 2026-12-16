@@ -136,9 +136,13 @@ void ApplicationAccelerationStructureManagement::CreateDefaultLogicalDevice()
 {
     std::vector queuePriorities = {1.0f};
 
+    VkPhysicalDeviceRayTracingPositionFetchFeaturesKHR supportedPositionFetchFeatures{};
+    supportedPositionFetchFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_POSITION_FETCH_FEATURES_KHR;
+
     // Query supported features first, so a meaningful error can be given instead of a device creation failure
     VkPhysicalDeviceRayQueryFeaturesKHR supportedRayQueryFeatures{};
     supportedRayQueryFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
+    supportedRayQueryFeatures.pNext = &supportedPositionFetchFeatures;
 
     VkPhysicalDeviceRayTracingPipelineFeaturesKHR supportedRayTracingPipelineFeatures{};
     supportedRayTracingPipelineFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR;
@@ -209,11 +213,16 @@ void ApplicationAccelerationStructureManagement::CreateDefaultLogicalDevice()
     accelerationStructureFeatures.pNext = &rayTracingPipelineFeatures;
     accelerationStructureFeatures.accelerationStructure = VK_TRUE;
 
+    VkPhysicalDeviceRayTracingPositionFetchFeaturesKHR positionFetchFeatures{};
+    positionFetchFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_POSITION_FETCH_FEATURES_KHR;
+    positionFetchFeatures.pNext = &accelerationStructureFeatures;
+    positionFetchFeatures.rayTracingPositionFetch = VK_TRUE;
+
     VkPhysicalDeviceFeatures deviceFeatures{};
     deviceFeatures.shaderInt64 = VK_TRUE; // For buffer reference (device address) arithmetic in shaders
 
     device_ = physicalDevice_->CreateDevice([&](auto& builder) {
-        builder.AddExtendingStructure(&accelerationStructureFeatures)
+        builder.AddExtendingStructure(&positionFetchFeatures)
                 .AddExtensions(kRequiredDeviceExtensions)
                 .AddQueueInfo([&](auto& queueInfo) {
                     queueInfo.queueFamilyIndex = currentQueueFamilyIndex_;
