@@ -50,3 +50,7 @@ This section contains Vulkan examples that related to hardware-accelerated real-
 ## [Acceleration Structure Management](/Examples/HardwareRayTracing/AccelerationStructureManagement)
 
 TBD
+
+## [Ray Traced Lighting and Shadows](/Examples/HardwareRayTracing/RayTracedLightingShadows)
+
+TBD

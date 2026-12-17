@@ -365,6 +365,8 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Loading glTF Models on Ray Traced Scene](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracedGltfModel)
   - [Dynamic TLAS Updates for Moving Objects](/Examples/HardwareRayTracing/AccelerationStructureManagement/DynamicTlasUpdates)
   - [Hit Positions with Ray Tracing Position Fetch](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracingPositionFetch)
+- **[Ray Traced Lighting and Shadows](/Examples/HardwareRayTracing/RayTracedLightingShadows)**
+  - [Ray Traced Lighting with Multiple Light Sources](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedMultipleLight)
 
 ## Environment Support
 
