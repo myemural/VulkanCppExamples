@@ -367,6 +367,7 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Hit Positions with Ray Tracing Position Fetch](/Examples/HardwareRayTracing/AccelerationStructureManagement/RayTracingPositionFetch)
 - **[Ray Traced Lighting and Shadows](/Examples/HardwareRayTracing/RayTracedLightingShadows)**
   - [Ray Traced Lighting with Multiple Light Sources](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedMultipleLight)
+  - [Ray Traced Hard Shadows with Directional Light](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedHardShadows)
 
 ## Environment Support
 

@@ -8,6 +8,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
 
 1. [Ray Traced Lighting with Multiple Light Sources](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedMultipleLight)
    - `RayTracedMultipleLight`
+2. [Ray Traced Hard Shadows with Directional Light](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedHardShadows)
+   - `RayTracedHardShadows`
 
 ## Architecture of the Subsection
 
