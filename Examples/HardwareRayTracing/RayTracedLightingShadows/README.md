@@ -10,6 +10,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `RayTracedMultipleLight`
 2. [Ray Traced Hard Shadows with Directional Light](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedHardShadows)
    - `RayTracedHardShadows`
+3. [Ray Traced Hard Shadows with Multiple Light Sources and Instance Masks](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedShadowsMultiple)
+   - `RayTracedShadowsMultiple`
 
 ## Architecture of the Subsection
 

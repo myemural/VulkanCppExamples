@@ -5,3 +5,4 @@ include_directories(Base)
 
 add_subdirectory(RayTracedMultipleLight)
 add_subdirectory(RayTracedHardShadows)
+add_subdirectory(RayTracedShadowsMultiple)

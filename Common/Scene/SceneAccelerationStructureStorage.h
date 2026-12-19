@@ -73,6 +73,14 @@ public:
     void UpdateTopLevel(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer);
 
     /**
+     * @brief Sets the instance mask of an object (0xFF by default). A ray hits the instance only when the mask and the
+     *        cull mask of the ray share a bit. After Build, the new mask is used with the next TLAS update.
+     * @param objectId Object ID of the object.
+     * @param mask Instance mask (8 bits).
+     */
+    void SetInstanceMask(std::uint32_t objectId, std::uint8_t mask);
+
+    /**
      * @brief Get the top-level acceleration structure of the scene.
      * @return Shared pointer to the top-level acceleration structure.
      */
@@ -103,6 +111,7 @@ private:
     std::unordered_map<std::uint32_t, std::string> blasNames_;
     std::vector<VkAccelerationStructureInstanceKHR> instances_;
     std::vector<std::shared_ptr<SceneObject>> instanceObjects_;
+    std::unordered_map<std::uint32_t, std::uint8_t> instanceMasks_;
     bool isBuilt_ = false;
 };
 

@@ -93,6 +93,15 @@ public:
     UpdateTopLevelAccelerationStructure(const std::shared_ptr<vulkan_wrapper::VulkanCommandBuffer>& cmdBuffer) const;
 
     /**
+     * @brief Sets the instance mask of an object (0xFF by default). A ray hits the object only when the mask and the
+     *        cull mask of the ray share a bit. Should be called before BuildAccelerationStructures, otherwise it is
+     *        used with the next TLAS update.
+     * @param object Scene object.
+     * @param mask Instance mask (8 bits).
+     */
+    void SetInstanceMask(const SceneObject& object, std::uint8_t mask) const;
+
+    /**
      * @brief Get the top-level acceleration structure of the scene. Instance custom index of each instance is the
      *        object ID of the object, so it can be used to index the transform, material and geometry info buffers.
      * @return Shared pointer to the top-level acceleration structure.

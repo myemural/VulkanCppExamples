@@ -111,7 +111,7 @@ void SceneAccelerationStructureStorage::Build(const std::shared_ptr<vulkan_wrapp
         VkAccelerationStructureInstanceKHR instance{};
         instance.transform = ToTransformMatrix(object->GetWorldMatrix());
         instance.instanceCustomIndex = objectId; // Read with gl_InstanceCustomIndexEXT
-        instance.mask = 0xFF;
+        instance.mask = instanceMasks_.contains(objectId) ? instanceMasks_.at(objectId) : 0xFF;
         instance.instanceShaderBindingTableRecordOffset = 0;
         instance.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
         instance.accelerationStructureReference =
@@ -186,6 +186,18 @@ SceneAccelerationStructureStorage::UpdateTopLevel(const std::shared_ptr<vulkan_w
 
     // TLAS is rebuilt from the instances (it is cheap for a few instances and keeps the TLAS quality, unlike refitting)
     resourceManager_.BuildAccelerationStructure(cmdBuffer, kTopLevelAccelerationStructureName);
+}
+
+void SceneAccelerationStructureStorage::SetInstanceMask(const std::uint32_t objectId, const std::uint8_t mask)
+{
+    instanceMasks_[objectId] = mask;
+
+    // Instances are already created, the mask is written into the instance buffer with the next TLAS update
+    for (auto& instance: instances_) {
+        if (instance.instanceCustomIndex == objectId) {
+            instance.mask = mask;
+        }
+    }
 }
 
 std::shared_ptr<vulkan_wrapper::VulkanAccelerationStructure>

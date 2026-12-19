@@ -368,6 +368,7 @@ Every example has its own directory and CMake target. You can build what you wan
 - **[Ray Traced Lighting and Shadows](/Examples/HardwareRayTracing/RayTracedLightingShadows)**
   - [Ray Traced Lighting with Multiple Light Sources](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedMultipleLight)
   - [Ray Traced Hard Shadows with Directional Light](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedHardShadows)
+  - [Ray Traced Hard Shadows with Multiple Light Sources and Instance Masks](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedShadowsMultiple)
 
 ## Environment Support
 

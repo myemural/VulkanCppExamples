@@ -105,6 +105,15 @@ Scene::UpdateTopLevelAccelerationStructure(const std::shared_ptr<vulkan_wrapper:
     return accelerationStructureStorage_->UpdateTopLevel(cmdBuffer);
 }
 
+void Scene::SetInstanceMask(const SceneObject& object, const std::uint8_t mask) const
+{
+    if (!accelerationStructureStorage_) {
+        throw std::runtime_error("Ray tracing support is not enabled in the scene config!");
+    }
+
+    accelerationStructureStorage_->SetInstanceMask(object.GetObjectId(), mask);
+}
+
 std::shared_ptr<vulkan_wrapper::VulkanAccelerationStructure> Scene::GetTopLevelAccelerationStructure() const
 {
     if (!accelerationStructureStorage_) {
