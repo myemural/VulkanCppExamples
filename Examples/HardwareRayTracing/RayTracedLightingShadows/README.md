@@ -12,6 +12,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `RayTracedHardShadows`
 3. [Ray Traced Hard Shadows with Multiple Light Sources and Instance Masks](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedShadowsMultiple)
    - `RayTracedShadowsMultiple`
+4. [Simulating Ray Traced Area Lights with Different Sampling Techniques](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedAreaLights)
+   - `RayTracedAreaLights`
 
 ## Architecture of the Subsection
 

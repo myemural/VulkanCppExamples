@@ -17,6 +17,27 @@ using namespace common::vulkan_wrapper;
 using namespace common::vulkan_framework;
 using namespace common::window_wrapper;
 
+namespace
+{
+    std::string TruncateWithEllipsis(const std::string& text, const std::size_t maxChars)
+    {
+        const std::size_t keep = maxChars >= 3 ? maxChars - 3 : 0;
+        std::size_t charCount = 0;
+        std::size_t cutByte = 0;
+
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80) {
+                if (charCount == keep) {
+                    cutByte = i;
+                }
+                ++charCount;
+            }
+        }
+
+        return charCount <= maxChars ? text : text.substr(0, cutByte) + "...";
+    }
+} // namespace
+
 void ApplicationRayTracedLightingShadows::SetWindow(const std::shared_ptr<Window>& window) { window_ = window; }
 
 bool ApplicationRayTracedLightingShadows::Init()
@@ -63,8 +84,11 @@ void ApplicationRayTracedLightingShadows::PreUpdate()
 
     if (fpsTimer_ >= 1.0) // Print every second
     {
+        constexpr std::size_t kMaxTitleChars = 100;
+
         const int fps = static_cast<int>(static_cast<double>(frameCounter_) / fpsTimer_);
-        const auto newWindowTitle = GetParamStr(WindowParams::Title) + std::string(" - FPS: ") + std::to_string(fps);
+        const auto title = TruncateWithEllipsis(GetParamStr(WindowParams::Title), kMaxTitleChars);
+        const auto newWindowTitle = title + " - FPS: " + std::to_string(fps);
         window_->SetWindowTitle(newWindowTitle);
 
         frameCounter_ = 0;

@@ -1,0 +1,422 @@
+#version 460
+#extension GL_EXT_ray_tracing : require
+#extension GL_EXT_nonuniform_qualifier : require
+
+// ------------------------------------------------------------------------
+// Author: Mustafa Yemural
+// Description:
+// ------------------------------------------------------------------------
+// Copyright (c) 2025 Mustafa Yemural - www.mustafayemural.com
+// Licensed under the MIT License.
+// ------------------------------------------------------------------------
+
+layout(location = 0) rayPayloadInEXT vec3 payloadColor;
+
+// Barycentric coordinates of the hit point inside the triangle (weights of the second and third vertices)
+hitAttributeEXT vec2 hitBarycentrics;
+
+layout(set = 0, binding = 2) uniform SceneUbo
+{
+    vec4 skyBottomColor; // rgb = Sky color for the rays looking down
+    vec4 skyTopColor;    // rgb = Sky color for the rays looking up
+    vec4 ambientColor;   // rgb = Constant ambient light
+    uvec4 lightInfo;     // x = Emissive object count, y = Samples per pixel, z = Sampling method, w = Blue noise tex
+} scene;
+
+// Scene geometry buffer: Vertex attributes (float) and indices (uint16), read as 32-bit words
+layout(std430, set = 0, binding = 3) readonly buffer SceneGeometryBuffer
+{
+    uint geometryWords[];
+};
+
+struct SceneGeometryInfo
+{
+    uint indexOffset;          // Byte offset of the first index
+    uint indexCount;
+    uint vertexCount;
+    uint attributeCount;
+    uint attributeOffsets[8];  // Byte offsets of the vertex attributes (attribute layout order)
+};
+
+layout(std430, set = 0, binding = 4) readonly buffer SceneGeometryInfoBuffer
+{
+    SceneGeometryInfo geometryInfos[];
+};
+
+struct SceneMaterial
+{
+    vec4 albedoColor;
+    vec4 emissiveColor;
+    float roughness;
+    float metallic;
+    float uvScale;
+    float emissiveStrength;
+    int albedoMap;
+    int roughnessMap;
+    int metallicMap;
+    int normalMap;
+};
+
+layout(std430, set = 0, binding = 5) readonly buffer SceneMaterialBuffer
+{
+    SceneMaterial materials[];
+};
+
+layout(set = 0, binding = 6) uniform sampler2D uMaterialTextures[];
+
+// Object IDs of the emissive objects (area lights)
+layout(std430, set = 0, binding = 7) readonly buffer EmissiveObjectBuffer
+{
+    uint emissiveObjectIds[];
+};
+
+// Transforms of the objects, used to move the sampled triangles of the emissive objects to world space
+struct SceneTransform
+{
+    mat4 model;
+    mat4 normalMatrix;
+};
+
+layout(std430, set = 0, binding = 8) readonly buffer SceneTransformBuffer
+{
+    SceneTransform transforms[];
+};
+
+// Sampling techniques
+const uint kSamplingWhiteNoise = 0;
+const uint kSamplingLowDiscrepancy = 1;
+const uint kSamplingBlueNoise = 2;
+const uint kMaxSamplesPerPixel = 64;
+
+// Attribute layout of the scene: 0 = POSITION (vec3), 1 = TEXCOORD (vec2), 2 = NORMAL (vec3), 3 = TANGENT (vec4)
+const uint kPositionAttributeIndex = 0;
+const uint kTexCoordAttributeIndex = 1;
+const uint kNormalAttributeIndex = 2;
+const uint kTangentAttributeIndex = 3;
+const uint kVec2Size = 8;
+const uint kVec3Size = 12;
+const uint kVec4Size = 16;
+const uint kIndexSize = 2;
+
+const float PI = 3.14159265;
+
+uint readIndex(uint byteOffset)
+{
+    // Two 16-bit indices are packed in one 32-bit word (little endian)
+    const uint word = geometryWords[byteOffset >> 2];
+    return (byteOffset & 2u) != 0u ? (word >> 16) : (word & 0xFFFFu);
+}
+
+vec2 readVec2(uint byteOffset)
+{
+    const uint wordIndex = byteOffset >> 2;
+    return vec2(uintBitsToFloat(geometryWords[wordIndex]), uintBitsToFloat(geometryWords[wordIndex + 1]));
+}
+
+vec3 readVec3(uint byteOffset)
+{
+    const uint wordIndex = byteOffset >> 2;
+    return vec3(uintBitsToFloat(geometryWords[wordIndex]),
+            uintBitsToFloat(geometryWords[wordIndex + 1]),
+            uintBitsToFloat(geometryWords[wordIndex + 2]));
+}
+
+vec4 readVec4(uint byteOffset)
+{
+    const uint wordIndex = byteOffset >> 2;
+    return vec4(uintBitsToFloat(geometryWords[wordIndex]),
+            uintBitsToFloat(geometryWords[wordIndex + 1]),
+            uintBitsToFloat(geometryWords[wordIndex + 2]),
+            uintBitsToFloat(geometryWords[wordIndex + 3]));
+}
+
+// There are no derivatives in ray tracing shaders, so the textures are sampled from the base mip level
+vec4 sampleTexture(int textureIndex, vec2 uv)
+{
+    return textureLod(uMaterialTextures[nonuniformEXT(textureIndex)], uv, 0.0);
+}
+
+// PCG hash (Jarzynski and Olano, "Hash Functions for GPU Rendering")
+uint pcgHash(uint value)
+{
+    const uint state = value * 747796405u + 2891336453u;
+    const uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+// Upper 24 bits of the hash as a float in [0, 1)
+float toUnitFloat(uint value)
+{
+    return float(value >> 8) * (1.0 / 16777216.0);
+}
+
+// White noise: Independent random numbers for every pixel and sample index
+vec2 whiteNoise2D(uvec2 pixel, uint sampleIndex)
+{
+    const uint seed = pcgHash(pixel.x + pcgHash(pixel.y + pcgHash(sampleIndex)));
+    return vec2(toUnitFloat(seed), toUnitFloat(pcgHash(seed)));
+}
+
+// R2 low-discrepancy sequence (Roberts): Additive recurrence with the generalized golden ratio for 2D
+vec2 r2Sequence(uint sampleIndex)
+{
+    const vec2 alpha = vec2(0.7548776662466927, 0.5698402909980532);
+    return fract(vec2(0.5) + alpha * float(sampleIndex));
+}
+
+// Returns a 2D random number in [0, 1) for a sample on a light with the selected technique
+vec2 sampleRandom2D(uvec2 pixel, uint sampleIndex)
+{
+    const uint technique = scene.lightInfo.z;
+    if (technique == kSamplingLowDiscrepancy) {
+        // Same sequence for all pixels, shifted with a random offset for every pixel (Cranley-Patterson rotation), so
+        // the neighbor pixels don't show the same pattern
+        const vec2 pixelOffset = whiteNoise2D(pixel, 0xFFFFFFFFu);
+        return fract(r2Sequence(sampleIndex) + pixelOffset);
+    } else if (technique == kSamplingBlueNoise) {
+        // Blue noise value of the pixel (texture is tiled on the screen), shifted with the R2 sequence for every
+        // sample, so the samples of a pixel are well distributed and the error is spread as high frequency noise
+        const uint textureIndex = scene.lightInfo.w;
+        const ivec2 texel = ivec2(pixel % uvec2(textureSize(uMaterialTextures[textureIndex], 0)));
+        const vec2 blueNoise = texelFetch(uMaterialTextures[textureIndex], texel, 0).rg;
+        return fract(blueNoise + r2Sequence(sampleIndex));
+    }
+
+    return whiteNoise2D(pixel, sampleIndex); // Default
+}
+
+// Samples a point on the mesh of an emissive object, a triangle is selected uniformly by its index, then a point is
+// selected uniformly on that triangle, returns false for a degenerate triangle, "pdfArea" is the probability density
+// of the point with respect to the area: "1 / (triangle count * triangle area)"
+bool sampleEmissiveObject(uint objectId, vec2 u, out vec3 lightPoint, out vec3 lightNormal, out float pdfArea)
+{
+    const SceneGeometryInfo geometryInfo = geometryInfos[objectId];
+    const SceneTransform transform = transforms[objectId];
+    const uint triangleCount = geometryInfo.indexCount / 3;
+
+    // First random number selects the triangle, its fractional part is reused as a new random number in [0, 1)
+    const float scaledU = u.x * float(triangleCount);
+    const uint triangleIndex = min(uint(scaledU), triangleCount - 1);
+    u.x = clamp(scaledU - float(triangleIndex), 0.0, 1.0);
+
+    const uint firstIndexOffset = geometryInfo.indexOffset + triangleIndex * 3 * kIndexSize;
+    const uint i0 = readIndex(firstIndexOffset);
+    const uint i1 = readIndex(firstIndexOffset + kIndexSize);
+    const uint i2 = readIndex(firstIndexOffset + 2 * kIndexSize);
+
+    // Vertex positions in world space
+    const uint positionOffset = geometryInfo.attributeOffsets[kPositionAttributeIndex];
+    const vec3 p0 = (transform.model * vec4(readVec3(positionOffset + i0 * kVec3Size), 1.0)).xyz;
+    const vec3 p1 = (transform.model * vec4(readVec3(positionOffset + i1 * kVec3Size), 1.0)).xyz;
+    const vec3 p2 = (transform.model * vec4(readVec3(positionOffset + i2 * kVec3Size), 1.0)).xyz;
+
+    const vec3 crossEdges = cross(p1 - p0, p2 - p0);
+    const float doubleArea = length(crossEdges);
+    if (doubleArea < 1e-8) {
+        return false;
+    }
+
+    // Uniform point on the triangle (square root mapping of the random numbers to barycentric coordinates)
+    const float sqrtU = sqrt(u.x);
+    const vec3 barycentrics = vec3(1.0 - sqrtU, u.y * sqrtU, (1.0 - u.y) * sqrtU);
+    lightPoint = p0 * barycentrics.x + p1 * barycentrics.y + p2 * barycentrics.z;
+
+    // Geometric normal gives the cosine on the light, the vertex normals only decide which side emits (outer side of
+    // the mesh), so the result doesn't depend on the winding order of the triangle
+    const uint normalOffset = geometryInfo.attributeOffsets[kNormalAttributeIndex];
+    const vec3 objectNormal = readVec3(normalOffset + i0 * kVec3Size) * barycentrics.x +
+    readVec3(normalOffset + i1 * kVec3Size) * barycentrics.y +
+    readVec3(normalOffset + i2 * kVec3Size) * barycentrics.z;
+    const vec3 vertexNormal = mat3(transform.normalMatrix) * objectNormal;
+    lightNormal = crossEdges / doubleArea;
+    if (dot(lightNormal, vertexNormal) < 0.0) {
+        lightNormal = -lightNormal;
+    }
+
+    pdfArea = 2.0 / (float(triangleCount) * doubleArea);
+    return true;
+}
+
+vec3 fresnelSchlick(float cosTheta, vec3 F0)
+{
+    return F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
+}
+
+float distributionGGX(vec3 N, vec3 H, float roughness)
+{
+    float a = roughness * roughness;
+    float a2 = a * a;
+    float NdotH = max(dot(N, H), 0.0);
+    float NdotH2 = NdotH * NdotH;
+    float denom = (NdotH2 * (a2 - 1.0) + 1.0);
+    denom = PI * denom * denom;
+
+    return a2 / max(denom, 0.0000001);
+}
+
+float geometrySchlickGGX(float NdotV, float roughness)
+{
+    float r = roughness + 1.0;
+    float k = (r * r) / 8.0;
+    float denom = NdotV * (1.0 - k) + k;
+
+    return NdotV / denom;
+}
+
+float geometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
+{
+    float NdotV = max(dot(N, V), 0.0);
+    float NdotL = max(dot(N, L), 0.0);
+    float ggxV = geometrySchlickGGX(NdotV, roughness);
+    float ggxL = geometrySchlickGGX(NdotL, roughness);
+
+    return ggxV * ggxL;
+}
+
+// Cook-Torrance BRDF (diffuse + specular) for one light direction
+vec3 cookTorrance(vec3 N, vec3 V, vec3 L, vec3 albedo, float roughness, float metallic)
+{
+    const vec3 H = normalize(L + V);
+    const float NdotL = max(dot(N, L), 0.0);
+    const float NdotV = max(dot(N, V), 0.0);
+
+    // Calculate FDG equations
+    const vec3 F0 = mix(vec3(0.04), albedo, metallic);
+    const vec3 F = fresnelSchlick(max(dot(H, V), 0.0), F0);
+    const float D = distributionGGX(N, H, roughness);
+    const float G = geometrySmith(N, V, L, roughness);
+
+    // Specular calculation
+    const vec3 specular = (D * G * F) / max(4.0 * NdotV * NdotL, 0.0001);
+
+    // Energy conservation and diffuse calculation
+    const vec3 kD = (1.0 - F) * (1.0 - metallic);
+    return kD * albedo / PI + specular;
+}
+
+void main()
+{
+    // Object ID of the hit object (written into the instance custom index by the scene)
+    const uint objectId = gl_InstanceCustomIndexEXT;
+    const SceneGeometryInfo geometryInfo = geometryInfos[objectId];
+    const SceneMaterial material = materials[objectId];
+
+    // Emissive objects (area lights) only show their emitted radiance and are not lit
+    const vec3 emitted = material.emissiveColor.rgb * material.emissiveStrength;
+    if (any(greaterThan(emitted, vec3(0.0)))) {
+        payloadColor = emitted / (emitted + vec3(1.0));
+        return;
+    }
+
+    // Indices of the hit triangle (gl_PrimitiveID is the triangle index inside the mesh)
+    const uint firstIndexOffset = geometryInfo.indexOffset + gl_PrimitiveID * 3 * kIndexSize;
+    const uint i0 = readIndex(firstIndexOffset);
+    const uint i1 = readIndex(firstIndexOffset + kIndexSize);
+    const uint i2 = readIndex(firstIndexOffset + 2 * kIndexSize);
+    const vec3 barycentrics = vec3(1.0 - hitBarycentrics.x - hitBarycentrics.y, hitBarycentrics.x, hitBarycentrics.y);
+
+    // Interpolate the vertex attributes of the triangle with the barycentric coordinates
+    const uint normalOffset = geometryInfo.attributeOffsets[kNormalAttributeIndex];
+    const vec3 objectNormal = readVec3(normalOffset + i0 * kVec3Size) * barycentrics.x +
+                              readVec3(normalOffset + i1 * kVec3Size) * barycentrics.y +
+                              readVec3(normalOffset + i2 * kVec3Size) * barycentrics.z;
+
+    const uint tangentOffset = geometryInfo.attributeOffsets[kTangentAttributeIndex];
+    const vec4 t0 = readVec4(tangentOffset + i0 * kVec4Size);
+    const vec4 t1 = readVec4(tangentOffset + i1 * kVec4Size);
+    const vec4 t2 = readVec4(tangentOffset + i2 * kVec4Size);
+    const vec3 objectTangent = t0.xyz * barycentrics.x + t1.xyz * barycentrics.y + t2.xyz * barycentrics.z;
+    const float bitangentSign = t0.w; // Handedness is same for all vertices of a triangle
+
+    const uint texCoordOffset = geometryInfo.attributeOffsets[kTexCoordAttributeIndex];
+    const vec2 texCoord = readVec2(texCoordOffset + i0 * kVec2Size) * barycentrics.x +
+                          readVec2(texCoordOffset + i1 * kVec2Size) * barycentrics.y +
+                          readVec2(texCoordOffset + i2 * kVec2Size) * barycentrics.z;
+    const vec2 uv = texCoord * material.uvScale;
+
+    // Transform of the instance comes from the TLAS: Normals are transformed with the inverse transpose of the object
+    // to world matrix (vector * matrix multiplies with the transpose), tangents with the object to world matrix
+    const vec3 vertexNormal = normalize(objectNormal * mat3(gl_WorldToObjectEXT));
+    const vec3 V = -normalize(gl_WorldRayDirectionEXT);
+    vec3 N = vertexNormal;
+
+    // Normal mapping: Tangent space normal is transformed to world space with the TBN basis, tangent is
+    // re-orthogonalized against the interpolated normal (Gram-Schmidt) and bitangent is built from the handedness sign
+    const vec3 worldTangent = mat3(gl_ObjectToWorldEXT) * objectTangent;
+    const bool hasValidTangent = dot(worldTangent, worldTangent) > 1e-8; // Also false for NaN tangents
+    if (material.normalMap >= 0 && hasValidTangent) {
+        const vec3 T = normalize(worldTangent - vertexNormal * dot(vertexNormal, worldTangent));
+        const vec3 B = cross(vertexNormal, T) * bitangentSign;
+        const mat3 TBN = mat3(T, B, vertexNormal);
+
+        const vec3 tangentSpaceNormal = sampleTexture(material.normalMap, uv).rgb * 2.0 - 1.0;
+        N = normalize(TBN * tangentSpaceNormal);
+    }
+
+    // Face culling is disabled for the instances, so back faces are shaded with the flipped normal
+    if (dot(vertexNormal, V) < 0.0) {
+        N = -N;
+    }
+
+    // Get material values of the object
+    vec3 albedo = material.albedoColor.rgb;
+    if (material.albedoMap >= 0) {
+        albedo *= sampleTexture(material.albedoMap, uv).rgb;
+    }
+
+    float roughness = material.roughness;
+    float metallic = material.metallic;
+    if (material.roughnessMap >= 0) {
+        roughness = sampleTexture(material.roughnessMap, uv).r;
+    }
+    if (material.metallicMap >= 0) {
+        metallic = sampleTexture(material.metallicMap, uv).r;
+    }
+    roughness = clamp(roughness, 0.04, 1.0);
+
+    // Estimate the light of every emissive object with Monte Carlo integration over its surface:
+    // "Lo = 1/N * sum(brdf * emitted radiance * cos(surface) * cos(light) / (distance^2 * pdfArea))"
+    const vec3 hitPosition = gl_WorldRayOriginEXT + gl_WorldRayDirectionEXT * gl_HitTEXT;
+    const uvec2 pixel = gl_LaunchIDEXT.xy;
+    const uint samplesPerPixel = scene.lightInfo.y;
+    vec3 Lo = vec3(0.0);
+    for (uint emissiveIndex = 0; emissiveIndex < scene.lightInfo.x; ++emissiveIndex) {
+        const uint emissiveObjectId = emissiveObjectIds[emissiveIndex];
+        const SceneMaterial emissiveMaterial = materials[emissiveObjectId];
+        const vec3 emittedRadiance = emissiveMaterial.emissiveColor.rgb * emissiveMaterial.emissiveStrength;
+
+        vec3 lightSum = vec3(0.0);
+        for (uint sampleIndex = 0; sampleIndex < samplesPerPixel; ++sampleIndex) {
+            const vec2 u = sampleRandom2D(pixel, emissiveIndex * kMaxSamplesPerPixel + sampleIndex);
+
+            vec3 lightPoint;
+            vec3 lightNormal;
+            float pdfArea;
+            if (!sampleEmissiveObject(emissiveObjectId, u, lightPoint, lightNormal, pdfArea)) {
+                continue;
+            }
+
+            const vec3 toLight = lightPoint - hitPosition;
+            const float distanceSquared = dot(toLight, toLight);
+            const vec3 L = toLight * inversesqrt(distanceSquared);
+
+            // Point must be in front of the surface and its triangle must face the surface
+            const float NdotL = dot(N, L);
+            const float cosLight = dot(lightNormal, -L);
+            if (NdotL <= 0.0 || cosLight <= 0.0) {
+                continue;
+            }
+
+            // Area density is converted to solid angle density with distance^2 / cos(light)
+            const float geometryTerm = NdotL * cosLight / (distanceSquared * pdfArea);
+            lightSum += cookTorrance(N, V, L, albedo, roughness, metallic) * emittedRadiance * geometryTerm;
+        }
+        Lo += lightSum / float(max(samplesPerPixel, 1u));
+    }
+
+    // Constant ambient term
+    const vec3 color = Lo + albedo  * scene.ambientColor.rgb;
+
+    // Apply simple reinhard tone mapping for HDR to LDR
+    payloadColor = color / (color + vec3(1.0));
+}

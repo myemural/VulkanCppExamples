@@ -50,6 +50,7 @@ enum class MaterialComponent : std::uint8_t
     REFLECTIVITY_FLOAT,
     OPACITY_FLOAT,
     UV_SCALE_FLOAT,
+    EMISSIVE_STRENGTH_FLOAT,
 
     DIFFUSE_MAP_TEXTURE,
     ALBEDO_MAP_TEXTURE,
@@ -99,6 +100,7 @@ struct COMMON_API Material
     float reflectivity = 0.0f;
     float opacity = 1.0f;
     float uvScale = 1.0f;
+    float emissiveStrength = 1.0f;
 
     // Mapping values
     int diffuseMap = -1;
@@ -231,6 +233,10 @@ inline std::vector<std::uint8_t> SerializeMaterial(const Material& material,
 
             case MaterialComponent::UV_SCALE_FLOAT:
                 utility::AppendBytes(buffer, material.uvScale);
+                break;
+
+            case MaterialComponent::EMISSIVE_STRENGTH_FLOAT:
+                utility::AppendBytes(buffer, material.emissiveStrength);
                 break;
 
             case MaterialComponent::DIFFUSE_MAP_TEXTURE:
