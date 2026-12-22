@@ -14,6 +14,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `RayTracedShadowsMultiple`
 4. [Simulating Ray Traced Area Lights with Different Sampling Techniques](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedAreaLights)
    - `RayTracedAreaLights`
+5. [Soft Shadows from Area Lights with Progressive Accumulation and Bilateral Filter Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/SoftShadowsAreaLights)
+   - `SoftShadowsAreaLights`
 
 ## Architecture of the Subsection
 
