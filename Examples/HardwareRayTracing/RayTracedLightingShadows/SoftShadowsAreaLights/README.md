@@ -19,7 +19,7 @@ In this example, rectangle area lights cast soft shadows with a shadow ray for e
 | Esc     | Close the window                                                             |
 | Space   | Resume/pause the animation (accumulation continues only while nothing moves) |
 | B       | Turn the bilateral filter on/off                                             |
-| R       | Doubles the samplies per pixel for each light (max 64)                       |
+| R       | Doubles the samples per pixel for each light (max 64)                        |
 | F       | Halve the samples per pixel for each light (min 1)                           |
 
 ## Application Parameters

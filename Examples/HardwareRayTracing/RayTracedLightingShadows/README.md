@@ -16,6 +16,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `RayTracedAreaLights`
 5. [Soft Shadows from Area Lights with Progressive Accumulation and Bilateral Filter Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/SoftShadowsAreaLights)
    - `SoftShadowsAreaLights`
+6. [Soft Sun Shadows with Cone Sampling](/Examples/HardwareRayTracing/RayTracedLightingShadows/SoftSunShadows)
+   - `SoftSunShadows`
 
 ## Architecture of the Subsection
 

@@ -12,16 +12,16 @@ In this example, a room is lit by rectangular and spherical area lights near the
 
 ## Controls
 
-| Input   | Action                                                 |
-|---------|--------------------------------------------------------|
-| W/A/S/D | Move the camera                                        |
-| Mouse   | Look around with the camera                            |
-| Esc     | Close the window                                       |
-| 1       | White noise sampling                                   |
-| 2       | Low-discrepancy (R2) sampling                          |
-| 3       | Blue noise sampling                                    |
-| R       | Doubles the samplies per pixel for each light (max 64) |
-| F       | Halve the samples per pixel for each light (min 1)     |
+| Input   | Action                                                |
+|---------|-------------------------------------------------------|
+| W/A/S/D | Move the camera                                       |
+| Mouse   | Look around with the camera                           |
+| Esc     | Close the window                                      |
+| 1       | White noise sampling                                  |
+| 2       | Low-discrepancy (R2) sampling                         |
+| 3       | Blue noise sampling                                   |
+| R       | Doubles the samples per pixel for each light (max 64) |
+| F       | Halve the samples per pixel for each light (min 1)    |
 
 ## Application Parameters
 
