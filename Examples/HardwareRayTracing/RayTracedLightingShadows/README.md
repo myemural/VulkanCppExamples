@@ -18,6 +18,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `SoftShadowsAreaLights`
 6. [Soft Sun Shadows with Cone Sampling](/Examples/HardwareRayTracing/RayTracedLightingShadows/SoftSunShadows)
    - `SoftSunShadows`
+7. [Mesh Lights with Emissive Textures](/Examples/HardwareRayTracing/RayTracedLightingShadows/MeshLightsEmissiveTextures)
+   - `MeshLightsEmissiveTextures`
 
 ## Architecture of the Subsection
 

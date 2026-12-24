@@ -286,6 +286,12 @@ Material GltfToSceneObjectConverter::CreateMaterial(const tinygltf::Model& gltfM
         result.normalMap = textureId;
     }
 
+    if (gltfMaterial.emissiveFactor.size() >= 3) {
+        result.emissiveColor = glm::vec4(static_cast<float>(gltfMaterial.emissiveFactor[0]),
+                                         static_cast<float>(gltfMaterial.emissiveFactor[1]),
+                                         static_cast<float>(gltfMaterial.emissiveFactor[2]), 1.0f);
+    }
+
     if (gltfMaterial.emissiveTexture.index >= 0) {
         const auto textureIndex = gltfMaterial.emissiveTexture.index;
         const auto textureAsset = CreateTextureAsset(gltfModel, textureIndex);

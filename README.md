@@ -372,6 +372,7 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Simulating Ray Traced Area Lights with Different Sampling Techniques](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedAreaLights)
   - [Soft Shadows from Area Lights with Progressive Accumulation and Bilateral Filter Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/SoftShadowsAreaLights)
   - [Soft Sun Shadows with Cone Sampling](/Examples/HardwareRayTracing/RayTracedLightingShadows/SoftSunShadows)
+  - [Mesh Lights with Emissive Textures](/Examples/HardwareRayTracing/RayTracedLightingShadows/MeshLightsEmissiveTextures)
 
 ## Environment Support
 
