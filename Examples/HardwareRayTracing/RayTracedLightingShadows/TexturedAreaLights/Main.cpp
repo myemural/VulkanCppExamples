@@ -1,10 +1,9 @@
 /**
  * @file    Main.cpp
- * @brief   In this example, models with emissive texture and a TV screen showing an image light a closed room. A
- *          compute pass finds the emitting triangles and their flux; points are sampled on the emitters uniformly,
- *          by triangle flux with alias table, or by the brightness of the image on the TV screen.
+ * @brief   In this example, a screen showing an image lights a dark room. Points on the screen are sampled uniformly
+ *          or by the brightness of the image, by walking down the mip chain of the image from the 1x1 level.
  * @author  Mustafa Yemural (myemural)
- * @date    24.12.2026
+ * @date    25.12.2026
  *
  * Copyright (c) 2025 Mustafa Yemural - www.mustafayemural.com
  * Released under the MIT License
@@ -20,7 +19,7 @@
 using namespace common::utility;
 using namespace common::window_wrapper;
 using namespace common::vulkan_framework;
-using namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures;
+using namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::textured_area_lights;
 
 inline ParameterSchema CreateParameterSchema()
 {

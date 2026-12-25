@@ -1,14 +1,14 @@
-# Mesh Lights with Emissive Textures
+# Emissive Mesh Lights with Flux-Weighted Triangle
 
-**Code Name:** MeshLightsEmissiveTextures
+**Code Name:** EmissiveMeshLights
 
 ## Description
 
-In this example, models with emissive texture and a TV screen showing an image light a closed room. A compute pass finds the emitting triangles and their flux; points are sampled on the emitters uniformly, by triangle flux with alias table, or by the brightness of the image on the TV screen.
+In this example, models with emissive textures light placed in a closed room. A compute pass finds the flux of every triangle, then a triangle of an emitter is selected uniformly or by its flux with an alias table.
 
 ## Output
 
-![](/Docs/ExampleMedia/HardwareRayTracing/RayTracedLightingShadows/MeshLightsEmissiveTextures.png?raw=true)
+![](/Docs/ExampleMedia/HardwareRayTracing/RayTracedLightingShadows/EmissiveMeshLights.png?raw=true)
 
 ## Controls
 
@@ -19,7 +19,6 @@ In this example, models with emissive texture and a TV screen showing an image l
 | Esc     | Close the window                                                                     |
 | 1       | Uniform triangle selection                                                           |
 | 2       | Triangle selection by flux (alias table)                                             |
-| 3       | Texture importance sampling on the TV screen (flux selection on the other triangles) |
 | B       | Turn the bilateral filter on/off                                                     |
 | R       | Doubles the samples per pixel for each light (max 64)                                |
 | F       | Halve the samples per pixel for each light (min 1)                                   |
@@ -39,15 +38,15 @@ In this example, models with emissive texture and a TV screen showing an image l
 - Finding the emitters of a scene with a compute pass (flux of every triangle, zero flux triangles are skipped)
 - Approximating the average of an emissive texture over a triangle
 - Building an alias table on the CPU (Vose's method) and selecting a triangle in O(1) on the CPU
-- Importance sampling a texture by walking down its mip chain and mapping the texel to the surface (affine UV mapping)
+- Comparing uniform and flux-weighted triangle selection at the same sample count
 
 ## Shader Status
 
-| Shader Type                                                                                  | Status             | Notes                |
-|----------------------------------------------------------------------------------------------|--------------------|----------------------|
-| [GLSL](/Shaders/HardwareRayTracing/RayTracedLightingShadows/MeshLightsEmissiveTextures/glsl) | :white_check_mark: |                      |
-| HLSL                                                                                         | :x:                | Will be implemented. |
-| Slang                                                                                        | :x:                | Will be implemented. |
+| Shader Type                                                                          | Status             | Notes                |
+|--------------------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/HardwareRayTracing/RayTracedLightingShadows/EmissiveMeshLights/glsl) | :white_check_mark: |                      |
+| HLSL                                                                                 | :x:                | Will be implemented. |
+| Slang                                                                                | :x:                | Will be implemented. |
 
 ## Theoretical Background
 

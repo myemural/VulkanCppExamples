@@ -19,7 +19,7 @@
 #include "Material.h"
 #include "SceneConfig.h"
 
-namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures
+namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::emissive_mesh_lights
 {
 
 inline const std::vector enabledMaterialComponents{common::scene::MaterialComponent::ALBEDO_COLOR_VEC4,
@@ -43,9 +43,8 @@ inline const std::vector attributeLayouts{
 
 enum class EmitterSamplingMode : std::uint32_t
 {
-    UNIFORM_TRIANGLE = 0,  // Triangle with equal probability (1 / triangle count), uniform point on it
-    FLUX_TRIANGLE = 1,     // Triangle with probability flux / total flux (alias table), uniform point on it
-    TEXTURE_IMPORTANCE = 2 // Like FLUX_TRIANGLE, but on the TV screen the point follows the brightness of the image
+    UNIFORM_TRIANGLE = 0, // Triangle with equal probability (1 / triangle count), uniform point on it
+    FLUX_TRIANGLE = 1,    // Triangle with probability flux / total flux (alias table), uniform point on it
 };
 
 // Constants
@@ -61,17 +60,10 @@ inline constexpr auto kFilteredImageFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
 inline constexpr auto kAmbientColor = glm::vec3(0.01f);
 inline constexpr auto kSkyTopColor = glm::vec3(0.20f, 0.40f, 0.75f);
 
-inline constexpr auto kTvScreenPosition = glm::vec3(0.0f, 2.5f, -kRoomHalfDepth + 0.11f);
-inline constexpr auto kTvScreenSize = glm::vec2(3.2f, 1.6f); // Width (x) and height (y)
-inline constexpr auto kTvScreenStrength = 2.0f;             // Emissive strength of the screen material
-inline constexpr auto kTvFramePosition = glm::vec3(0.0f, 2.5f, -kRoomHalfDepth + 0.05f);
-inline constexpr auto kTvFrameScale = glm::vec3(3.4f, 1.8f, 0.1f);
-
 inline constexpr std::array kLeftLanternPositions{glm::vec3(-3.8f, 0.0f, -4.8f), glm::vec3(-3.8f, 0.0f, 0.0f)};
 inline constexpr std::array kRightLanternPositions{glm::vec3(3.8f, 0.0f, -4.8f), glm::vec3(3.8f, 0.0f, 0.0f)};
 
-inline constexpr auto kEmissiveScale = 6.0f;
-inline constexpr std::uint32_t kEmitterFlagTextureQuad = 1U;
+inline constexpr auto kEmissiveScale = 30.0f;
 
 // Samples per pixel for each light
 inline constexpr std::uint32_t kInitialSamplesPerPixel = 4U;
@@ -112,7 +104,7 @@ struct EmitterGpu
     std::uint32_t objectId;      // Geometry info, transform and material index
     std::uint32_t aliasOffset;   // First entry of its triangles in the alias table buffer
     std::uint32_t triangleCount; // All triangles of the mesh (zero flux ones too)
-    std::uint32_t flags;         // kEmitterFlagTextureQuad: planar quad with UVs in [0, 1] and a power of two texture
+    std::uint32_t _padding;
 };
 
 struct AliasEntryGpu
@@ -120,7 +112,7 @@ struct AliasEntryGpu
     float threshold;     // Probability of keeping this entry
     std::uint32_t alias; // Triangle (inside the emitter) taken otherwise
     float probability;   // Selection probability of this triangle: flux / total flux of the emitter
-    float padding = 0.0f;
+    float _padding;
 };
 
 struct FrameDataGpu
@@ -179,15 +171,15 @@ inline constexpr std::array kRoomSurfaces{
     RoomSurfaceInfo{glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f), glm::vec3(10.0f, 1.0f, 20.0f), glm::vec3(0.35f),
                     0.2f},
     RoomSurfaceInfo{glm::vec3(0.0f, kRoomHeight, 0.0f), glm::vec3(180.0f, 0.0f, 0.0f), glm::vec3(10.0f, 1.0f, 20.0f),
-                    glm::vec3(0.8f), 0.2f},
+                    glm::vec3(0.8f), 0.6f},
     RoomSurfaceInfo{glm::vec3(0.0f, kRoomHeight * 0.5f, -kRoomHalfDepth), glm::vec3(90.0f, 0.0f, 0.0f),
-                    glm::vec3(10.0f, 1.0f, 6.0f), glm::vec3(0.7f), 0.2f},
+                    glm::vec3(10.0f, 1.0f, 6.0f), glm::vec3(0.7f), 0.4f},
     RoomSurfaceInfo{glm::vec3(0.0f, kRoomHeight * 0.5f, kRoomHalfDepth), glm::vec3(-90.0f, 0.0f, 0.0f),
-                    glm::vec3(10.0f, 1.0f, 6.0f), glm::vec3(0.7f), 0.2f},
+                    glm::vec3(10.0f, 1.0f, 6.0f), glm::vec3(0.7f), 0.4f},
     RoomSurfaceInfo{glm::vec3(-kRoomHalfWidth, kRoomHeight * 0.5f, 0.0f), glm::vec3(0.0f, 0.0f, -90.0f),
-                    glm::vec3(6.0f, 1.0f, 20.0f), glm::vec3(0.7f), 0.2f},
+                    glm::vec3(6.0f, 1.0f, 20.0f), glm::vec3(0.7f), 0.4f},
     RoomSurfaceInfo{glm::vec3(kRoomHalfWidth, kRoomHeight * 0.5f, 0.0f), glm::vec3(0.0f, 0.0f, 90.0f),
-                    glm::vec3(6.0f, 1.0f, 20.0f), glm::vec3(0.7f), 0.2f}};
+                    glm::vec3(6.0f, 1.0f, 20.0f), glm::vec3(0.7f), 0.4f}};
 
 inline constexpr std::array kSceneObjects{
     SceneObjectInfo{common::scene::BuiltinMeshType::SPHERE, glm::vec3(0.5f, 0.4f, 0.7f), glm::vec3(0.8f), 0.0f,
@@ -195,6 +187,12 @@ inline constexpr std::array kSceneObjects{
     SceneObjectInfo{common::scene::BuiltinMeshType::CUBE, glm::vec3(-0.9f, 0.3f, 1.3f), glm::vec3(0.6f), -30.0f,
                     glm::vec3(0.90f, 0.45f, 0.10f), 0.6f},
     SceneObjectInfo{common::scene::BuiltinMeshType::CONE, glm::vec3(1.6f, 0.5f, 1.2f), glm::vec3(0.8f, 1.0f, 0.8f),
-                    0.0f, glm::vec3(0.80f, 0.15f, 0.15f), 0.5f}};
+                    0.0f, glm::vec3(0.80f, 0.90f, 0.90f), 0.5f},
+    SceneObjectInfo{common::scene::BuiltinMeshType::SPHERE, glm::vec3(0.5f, 0.4f, -0.7f), glm::vec3(0.8f), 0.0f,
+                    glm::vec3(0.40f, 0.20f, 0.15f), 0.1f},
+    SceneObjectInfo{common::scene::BuiltinMeshType::CUBE, glm::vec3(-0.9f, 0.3f, -1.3f), glm::vec3(0.6f), -30.0f,
+                    glm::vec3(0.60f, 0.15f, 0.10f), 0.6f},
+    SceneObjectInfo{common::scene::BuiltinMeshType::CONE, glm::vec3(1.6f, 0.5f, -1.2f), glm::vec3(0.8f, 1.0f, 0.8f),
+                    0.0f, glm::vec3(0.10f, 0.15f, 0.95f), 0.3f}};
 
-} // namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures
+} // namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::emissive_mesh_lights

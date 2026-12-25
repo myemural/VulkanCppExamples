@@ -2,7 +2,7 @@
  * @file    AppConfig.h
  * @brief   This header file keeps example specific constants and settings.
  * @author  Mustafa Yemural (myemural)
- * @date    24.12.2026
+ * @date    25.12.2026
  *
  * Copyright (c) 2025 Mustafa Yemural - www.mustafayemural.com
  * Released under the MIT License
@@ -10,7 +10,7 @@
  */
 #pragma once
 
-namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures
+namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::textured_area_lights
 {
 namespace constants
 {
@@ -20,7 +20,6 @@ namespace constants
     inline constexpr auto kShadowMissShaderFile = "shadow.rmiss.spv";
     inline constexpr auto kClosestHitShaderFile = "pbr.rchit.spv";
     inline constexpr auto kBilateralFilterComputeShaderFile = "bilateral_filter.comp.spv";
-    inline constexpr auto kEmissiveFluxComputeShaderFile = "emissive_flux.comp.spv";
     inline constexpr auto kPresentVertexShaderFile = "fullscreen_triangle.vert.spv";
     inline constexpr auto kPresentFragmentShaderFile = "present.frag.spv";
     inline constexpr auto kRayGenShaderKey = "rgenPrimaryRay";
@@ -28,16 +27,12 @@ namespace constants
     inline constexpr auto kShadowMissShaderKey = "rmissShadow";
     inline constexpr auto kClosestHitShaderKey = "rchitPbr";
     inline constexpr auto kBilateralFilterComputeShaderKey = "compBilateralFilter";
-    inline constexpr auto kEmissiveFluxComputeShaderKey = "compEmissiveFlux";
     inline constexpr auto kPresentVertexShaderKey = "vertPresent";
     inline constexpr auto kPresentFragmentShaderKey = "fragPresent";
 
     // Buffers
     inline constexpr auto kSceneUniformBuffer = "sceneUniformBuffer";
     inline constexpr auto kFrameDataStorageBuffer = "frameDataStorageBuffer";
-    inline constexpr auto kTriangleFluxStorageBuffer = "triangleFluxStorageBuffer";
-    inline constexpr auto kEmitterStorageBuffer = "emitterStorageBuffer";
-    inline constexpr auto kAliasTableStorageBuffer = "aliasTableStorageBuffer";
 
     // Images and Image Views
     inline constexpr auto kAccumulationImage = "accumulationImage";
@@ -58,8 +53,6 @@ namespace constants
     inline constexpr auto kRayTraceDescSetLayout = "rayTraceDescSetLayout";
     inline constexpr auto kFilterDescSet = "filterDescSet";
     inline constexpr auto kFilterDescSetLayout = "filterDescSetLayout";
-    inline constexpr auto kFluxDescSet = "fluxDescSet";
-    inline constexpr auto kFluxDescSetLayout = "fluxDescSetLayout";
     inline constexpr auto kPresentDescSet = "presentDescSet";
     inline constexpr auto kPresentDescSetLayout = "presentDescSetLayout";
 
@@ -73,13 +66,17 @@ namespace constants
     inline constexpr auto kMetalMetallicTexturePath = "Textures/Metal_Damaged_001_metallic.jpg";
     inline constexpr auto kMetalMetallicTexture = "metalMetallicTexture";
 
-    inline constexpr auto kTvScreenTexturePath = "Textures/StarryNight_1024x512.jpg";
-    inline constexpr auto kTvScreenTexture = "tvScreenTexture";
     inline constexpr auto kBlueNoiseTexturePath = "Textures/BlueNoise_128x128_RG.png";
     inline constexpr auto kBlueNoiseTexture = "blueNoiseTexture";
 
-    // Models
-    inline constexpr auto kLanternModelPath = "Models/Lantern.glb";
+    inline constexpr auto kTvScreen1TexturePath = "Textures/StarryNight_1024x512.jpg";
+    inline constexpr auto kTvScreen1Texture = "tvScreen1Texture";
+    inline constexpr auto kTvScreen2TexturePath = "Textures/ClaudeMonetImpressionSunrise_1024x512.jpg";
+    inline constexpr auto kTvScreen2Texture = "tvScreen2Texture";
+    inline constexpr auto kTvScreen3TexturePath = "Textures/KorenveldMetKraaien_1024x512.jpg";
+    inline constexpr auto kTvScreen3Texture = "tvScreen3Texture";
+    inline constexpr auto kTvScreen4TexturePath = "Textures/ClaudeMonetWaterLilies_1024x512.jpg";
+    inline constexpr auto kTvScreen4Texture = "tvScreen4Texture";
 
     // Scene Objects
     inline constexpr auto kRootObject = "root";
@@ -87,10 +84,8 @@ namespace constants
     inline constexpr auto kMetalSphereObject = "metalSphere";
     inline constexpr auto kMetalCubeObject = "metalCube";
     inline constexpr auto kSceneObjectPrefix = "sceneObject";
-    inline constexpr auto kLeftLanternPrefix = "leftLantern";
-    inline constexpr auto kRightLanternPrefix = "rightLantern";
-    inline constexpr auto kTvFrameObject = "tvFrame";
-    inline constexpr auto kTvScreenObject = "tvScreen";
+    inline constexpr auto kScreenFrameObject = "screenFrame";
+    inline constexpr auto kScreenObject = "screen";
 } // namespace constants
 
 namespace AppSettings
@@ -99,4 +94,4 @@ namespace AppSettings
     constexpr auto MouseSensitivity = "AppSettings.MouseSensitivity";
     constexpr auto CameraSpeed = "AppSettings.CameraSpeed";
 } // namespace AppSettings
-} // namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures
+} // namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::textured_area_lights

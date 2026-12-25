@@ -18,8 +18,10 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `SoftShadowsAreaLights`
 6. [Soft Sun Shadows with Cone Sampling](/Examples/HardwareRayTracing/RayTracedLightingShadows/SoftSunShadows)
    - `SoftSunShadows`
-7. [Mesh Lights with Emissive Textures](/Examples/HardwareRayTracing/RayTracedLightingShadows/MeshLightsEmissiveTextures)
-   - `MeshLightsEmissiveTextures`
+7. [Emissive Mesh Lights with Flux-Weighted Triangle](/Examples/HardwareRayTracing/RayTracedLightingShadows/EmissiveMeshLights)
+   - `EmissiveMeshLights`
+8. [Textured Area Lights with Luminance Importance Sampling](/Examples/HardwareRayTracing/RayTracedLightingShadows/TexturedAreaLights)
+   - `TexturedAreaLights`
 
 ## Architecture of the Subsection
 

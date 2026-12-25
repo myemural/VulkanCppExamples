@@ -24,7 +24,7 @@
 #include "VulkanPipelineLayout.h"
 #include "Window.h"
 
-namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures
+namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::emissive_mesh_lights
 {
 class VulkanApplication final : public base::ApplicationRayTracedLightingShadows
 {
@@ -114,7 +114,6 @@ private:
     std::vector<ObjectTriangleRange> objectTriangleRanges_;
     std::uint32_t totalTriangleCount_ = 0;
     std::uint32_t emitterCount_ = 0;
-    std::uint32_t tvScreenObjectId_ = 0;
 
     // Frame data related values
     FrameDataGpu frameData_{};
@@ -129,4 +128,4 @@ private:
     common::scene::TextureId blueNoiseTextureId_ = -1;
     bool bilateralFilterEnabled_ = true;
 };
-} // namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures
+} // namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::emissive_mesh_lights

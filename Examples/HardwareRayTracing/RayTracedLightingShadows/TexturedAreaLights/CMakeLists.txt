@@ -1,5 +1,5 @@
-set(CURRENT_TARGET_NAME MeshLightsEmissiveTextures)
-set(CURRENT_EXAMPLE_NAME "Mesh Lights with Emissive Textures")
+set(CURRENT_TARGET_NAME TexturedAreaLights)
+set(CURRENT_EXAMPLE_NAME "Textured Area Lights with Luminance Importance Sampling")
 set(CURRENT_LIB_NAMES Common RayTracedLightingShadowsBase)
 
 include(BuildTarget)

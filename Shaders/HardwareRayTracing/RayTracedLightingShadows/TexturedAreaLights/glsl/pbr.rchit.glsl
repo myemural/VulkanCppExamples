@@ -31,10 +31,14 @@ layout(set = 0, binding = 0) uniform accelerationStructureEXT topLevelAS;
 
 layout(set = 0, binding = 2) uniform SceneUbo
 {
-    vec4 skyBottomColor; // rgb = Sky color for the rays looking down
-    vec4 skyTopColor;    // rgb = Sky color for the rays looking up
-    vec4 ambientColor;   // rgb = Constant ambient light, w = Emissive scale
-    uvec4 lightInfo;     // x = Emitter count, y = Samples per pixel, z = Blue noise texture ID
+    vec4 skyBottomColor;   // rgb = Sky color for the rays looking down
+    vec4 skyTopColor;      // rgb = Sky color for the rays looking up
+    vec4 ambientColor;     // rgb = Constant ambient light, w = Radiance scale of the screen
+    uvec4 lightInfo;       // x = Screen object ID, y = Samples per pixel, z = Blue noise texture ID
+    vec4 screenOrigin;     // xyz = World position of the screen at uv (0, 0), the top left corner
+    vec4 screenAxisU;      // xyz = Position change from u = 0 to u = 1 (width edge)
+    vec4 screenAxisV;      // xyz = Position change from v = 0 to v = 1 (height edge)
+    ivec4 imageTextureIds; // Texture IDs of the screen images, frame data selects one of them
 } scene;
 
 layout(std430, set = 0, binding = 3) readonly buffer SceneGeometryBuffer
@@ -63,11 +67,9 @@ struct SceneMaterial
     float roughness;
     float metallic;
     float uvScale;
-    float emissiveStrength;   // Emitted radiance = emissiveColor.rgb * emissiveStrength * emissiveMap
     int albedoMap;
     int roughnessMap;
     int metallicMap;
-    int metallicRoughnessMap; // glTF: G = Roughness, B = Metallic
     int normalMap;
     int emissiveMap;
 };
@@ -81,52 +83,12 @@ layout(set = 0, binding = 6) uniform sampler2D uMaterialTextures[];
 
 layout(std430, set = 0, binding = 7) readonly buffer FrameDataBuffer
 {
-    uvec4 frameInfo; // x = Frame number, y = Accumulated frame count in the history, z = Emitter sampling mode
+    uvec4 frameInfo; // x = Frame number, y = Accumulated frame count, z = Sampling mode, w = Screen image index
 } frameData;
 
-struct SceneTransform
-{
-    mat4 model;
-    mat4 normalMatrix;
-};
-
-layout(std430, set = 0, binding = 10) readonly buffer SceneTransformBuffer
-{
-    SceneTransform transforms[];
-};
-
-// Emitters found by the flux pass
-struct Emitter
-{
-    uint objectId;      // Geometry info, transform and material index
-    uint aliasOffset;   // First alias table entry of its triangles
-    uint triangleCount; // All triangles of the mesh (zero flux ones too)
-    uint flags;         // kEmitterFlagTextureQuad: planar quad with UVs in [0, 1] and a power of two texture
-};
-
-layout(std430, set = 0, binding = 11) readonly buffer EmitterBuffer
-{
-    Emitter emitters[];
-};
-
-struct AliasEntry
-{
-    float threshold;   // Probability of keeping this entry
-    uint alias;        // Triangle taken otherwise
-    float probability; // Selection probability of this triangle (flux / total flux of the emitter)
-    float padding;
-};
-
-layout(std430, set = 0, binding = 12) readonly buffer AliasTableBuffer
-{
-    AliasEntry aliasEntries[];
-};
-
-// Emitter sampling modes
-const uint kSamplingUniformTriangle = 0;
-const uint kSamplingFluxTriangle = 1;
-const uint kSamplingTextureImportance = 2;
-const uint kEmitterFlagTextureQuad = 1;
+// Screen sampling modes
+const uint kSamplingUniform = 0;
+const uint kSamplingLuminanceImportance = 1;
 
 const uint kMaxSamplesPerPixel = 64;
 
@@ -168,17 +130,17 @@ vec3 readVec3(uint byteOffset)
 {
     const uint wordIndex = byteOffset >> 2;
     return vec3(uintBitsToFloat(geometryWords[wordIndex]),
-            uintBitsToFloat(geometryWords[wordIndex + 1]),
-            uintBitsToFloat(geometryWords[wordIndex + 2]));
+                uintBitsToFloat(geometryWords[wordIndex + 1]),
+                uintBitsToFloat(geometryWords[wordIndex + 2]));
 }
 
 vec4 readVec4(uint byteOffset)
 {
     const uint wordIndex = byteOffset >> 2;
     return vec4(uintBitsToFloat(geometryWords[wordIndex]),
-            uintBitsToFloat(geometryWords[wordIndex + 1]),
-            uintBitsToFloat(geometryWords[wordIndex + 2]),
-            uintBitsToFloat(geometryWords[wordIndex + 3]));
+                uintBitsToFloat(geometryWords[wordIndex + 1]),
+                uintBitsToFloat(geometryWords[wordIndex + 2]),
+                uintBitsToFloat(geometryWords[wordIndex + 3]));
 }
 
 // There are no derivatives in ray tracing shaders, so the textures are sampled from the base mip level
@@ -216,145 +178,14 @@ float texelLuminance(int textureIndex, ivec2 texel, int level)
     return luminance(texelFetch(uMaterialTextures[nonuniformEXT(textureIndex)], texel, level).rgb);
 }
 
-// Emitted radiance of a material at a texture coordinate, without the emissive scale of the scene, this is also the
-// color the camera sees on an emissive surface, the light estimation multiplies it with the emissive scale
-vec3 emissionAt(SceneMaterial material, vec2 uv)
+// Selects a texel of the image by its luminance, starting from the 1x1 mip level, one of the (up to) four child texels
+// is selected at every level with a probability proportional to its luminance, returns probability of the selected
+// texel or 0 when the image is black, "u" is left as the position inside the texel
+float selectTexelByLuminance(int textureIndex, inout vec2 u, out ivec2 texel)
 {
-    const vec3 emission = material.emissiveColor.rgb * material.emissiveStrength;
-    return material.emissiveMap >= 0 ? emission * sampleTexture(material.emissiveMap, uv).rgb : emission;
-}
-
-// Selects a triangle of the emitter with the alias table: A random entry is taken, then kept with its threshold or
-// replaced with its alias, "u" is rescaled to a new random number in [0, 1)
-uint selectTriangleWithAliasTable(Emitter emitter, inout float u, out float probability)
-{
-    const float scaledU = u * float(emitter.triangleCount);
-    const uint entryIndex = min(uint(scaledU), emitter.triangleCount - 1);
-    const float v = scaledU - float(entryIndex);
-    const AliasEntry entry = aliasEntries[emitter.aliasOffset + entryIndex];
-
-    uint triangleIndex;
-    if (v < entry.threshold) {
-        triangleIndex = entryIndex;
-        u = v / entry.threshold;
-    } else {
-        triangleIndex = entry.alias;
-        u = (v - entry.threshold) / (1.0 - entry.threshold);
-    }
-    u = clamp(u, 0.0, 0.99999994);
-
-    probability = aliasEntries[emitter.aliasOffset + triangleIndex].probability;
-    return triangleIndex;
-}
-
-// Samples a point on a triangle of the emitter, triangle is selected uniformly (probability 1 / triangle count) or by
-// its flux, the point is uniform on the triangle, returns false when the sample can't contribute
-bool sampleEmitterTriangle(Emitter emitter, SceneMaterial material, uint samplingMode, vec2 u, out vec3 lightPoint,
-        out vec3 lightNormal, out float pdfArea, out vec3 radiance)
-{
-    const SceneGeometryInfo geometryInfo = geometryInfos[emitter.objectId];
-    const SceneTransform transform = transforms[emitter.objectId];
-
-    uint triangleIndex;
-    float triangleProbability;
-    if (samplingMode == kSamplingUniformTriangle) {
-        // First random number selects the triangle, its fractional part is reused as a new random number
-        const float scaledU = u.x * float(emitter.triangleCount);
-        triangleIndex = min(uint(scaledU), emitter.triangleCount - 1);
-        u.x = clamp(scaledU - float(triangleIndex), 0.0, 0.99999994);
-        triangleProbability = 1.0 / float(emitter.triangleCount);
-    } else {
-        triangleIndex = selectTriangleWithAliasTable(emitter, u.x, triangleProbability);
-    }
-    if (triangleProbability <= 0.0) {
-        return false;
-    }
-
-    const uint firstIndexOffset = geometryInfo.indexOffset + triangleIndex * 3 * kIndexSize;
-    const uint i0 = readIndex(firstIndexOffset);
-    const uint i1 = readIndex(firstIndexOffset + kIndexSize);
-    const uint i2 = readIndex(firstIndexOffset + 2 * kIndexSize);
-
-    // Vertex positions in world space
-    const uint positionOffset = geometryInfo.attributeOffsets[kPositionAttributeIndex];
-    const vec3 p0 = (transform.model * vec4(readVec3(positionOffset + i0 * kVec3Size), 1.0)).xyz;
-    const vec3 p1 = (transform.model * vec4(readVec3(positionOffset + i1 * kVec3Size), 1.0)).xyz;
-    const vec3 p2 = (transform.model * vec4(readVec3(positionOffset + i2 * kVec3Size), 1.0)).xyz;
-
-    const vec3 crossEdges = cross(p1 - p0, p2 - p0);
-    const float doubleArea = length(crossEdges);
-    if (doubleArea < 1e-10) {
-        return false;
-    }
-
-    // Uniform point on the triangle (square root mapping of the random numbers to barycentric coordinates)
-    const float sqrtU = sqrt(u.x);
-    const vec3 barycentrics = vec3(1.0 - sqrtU, u.y * sqrtU, (1.0 - u.y) * sqrtU);
-    lightPoint = p0 * barycentrics.x + p1 * barycentrics.y + p2 * barycentrics.z;
-
-    // Emitted radiance comes from the emissive texture at the sampled point
-    const uint texCoordOffset = geometryInfo.attributeOffsets[kTexCoordAttributeIndex];
-    const vec2 uv = (readVec2(texCoordOffset + i0 * kVec2Size) * barycentrics.x +
-    readVec2(texCoordOffset + i1 * kVec2Size) * barycentrics.y +
-    readVec2(texCoordOffset + i2 * kVec2Size) * barycentrics.z) *
-    material.uvScale;
-    radiance = emissionAt(material, uv) * scene.ambientColor.w;
-    if (all(equal(radiance, vec3(0.0)))) {
-        return false;
-    }
-
-    // Geometric normal gives the cosine on the light, the vertex normals only decide which side emits
-    const uint normalOffset = geometryInfo.attributeOffsets[kNormalAttributeIndex];
-    const vec3 objectNormal = readVec3(normalOffset + i0 * kVec3Size) * barycentrics.x +
-    readVec3(normalOffset + i1 * kVec3Size) * barycentrics.y +
-    readVec3(normalOffset + i2 * kVec3Size) * barycentrics.z;
-    lightNormal = crossEdges / doubleArea;
-    if (dot(lightNormal, mat3(transform.normalMatrix) * objectNormal) < 0.0) {
-        lightNormal = -lightNormal;
-    }
-
-    pdfArea = triangleProbability * 2.0 / doubleArea;
-    return true;
-}
-
-// Samples a point on a planar textured quad (TV screen) by the brightness of its emissive texture, starting from the
-// 1x1 mip level, one of the (up to) four child texels is selected at every level with a probability proportional to
-// its luminance: First the row with u.y, then the column with u.x, at level 0 the selected texel has the probability
-// "luminance / (average luminance * texel count)", UV to position mapping is affine on a planar quad, it is built from
-// its first triangle
-bool sampleTextureQuad(Emitter emitter, SceneMaterial material, vec2 u, out vec3 lightPoint, out vec3 lightNormal,
-        out float pdfArea, out vec3 radiance)
-{
-    const SceneGeometryInfo geometryInfo = geometryInfos[emitter.objectId];
-    const SceneTransform transform = transforms[emitter.objectId];
-    const uint i0 = readIndex(geometryInfo.indexOffset);
-    const uint i1 = readIndex(geometryInfo.indexOffset + kIndexSize);
-    const uint i2 = readIndex(geometryInfo.indexOffset + 2 * kIndexSize);
-
-    const uint positionOffset = geometryInfo.attributeOffsets[kPositionAttributeIndex];
-    const vec3 p0 = (transform.model * vec4(readVec3(positionOffset + i0 * kVec3Size), 1.0)).xyz;
-    const vec3 p1 = (transform.model * vec4(readVec3(positionOffset + i1 * kVec3Size), 1.0)).xyz;
-    const vec3 p2 = (transform.model * vec4(readVec3(positionOffset + i2 * kVec3Size), 1.0)).xyz;
-
-    const uint texCoordOffset = geometryInfo.attributeOffsets[kTexCoordAttributeIndex];
-    const vec2 t0 = readVec2(texCoordOffset + i0 * kVec2Size) * material.uvScale;
-    const vec2 t1 = readVec2(texCoordOffset + i1 * kVec2Size) * material.uvScale;
-    const vec2 t2 = readVec2(texCoordOffset + i2 * kVec2Size) * material.uvScale;
-
-    // Position(uv) = p0 + (uv.x - t0.x) * dPdu + (uv.y - t0.y) * dPdv
-    const vec2 d1 = t1 - t0;
-    const vec2 d2 = t2 - t0;
-    const float determinant = d1.x * d2.y - d2.x * d1.y;
-    if (abs(determinant) < 1e-12) {
-        return false;
-    }
-    const vec3 dPdu = ((p1 - p0) * d2.y - (p2 - p0) * d1.y) / determinant;
-    const vec3 dPdv = ((p2 - p0) * d1.x - (p1 - p0) * d2.x) / determinant;
-
-    // Walk down the mip chain from the 1x1 level
-    const int textureIndex = material.emissiveMap;
     const int levelCount = textureQueryLevels(uMaterialTextures[nonuniformEXT(textureIndex)]);
-    ivec2 texel = ivec2(0);
+    float texelProbability = 1.0;
+    texel = ivec2(0);
     for (int level = levelCount - 2; level >= 0; --level) {
         const ivec2 levelSize = textureSize(uMaterialTextures[nonuniformEXT(textureIndex)], level);
         const ivec2 firstChild = texel * 2;
@@ -367,10 +198,10 @@ bool sampleTextureQuad(Emitter emitter, SceneMaterial material, vec2 u, out vec3
         const float l11 =
         hasSecondColumn && hasSecondRow ? texelLuminance(textureIndex, firstChild + ivec2(1, 1), level) : 0.0;
 
-        // Row by the sum of its texels, then column inside the row (random numbers are rescaled after each choice)
+        // Row by the sum of its two texels
         const float totalLuminance = l00 + l10 + l01 + l11;
         if (totalLuminance <= 0.0) {
-            return false;
+            return 0.0;
         }
         const float firstRowProbability = (l00 + l10) / totalLuminance;
         float left;
@@ -388,7 +219,12 @@ bool sampleTextureQuad(Emitter emitter, SceneMaterial material, vec2 u, out vec3
             right = l11;
         }
 
-        const float leftProbability = left / (left + right);
+        // Column inside the row
+        const float rowLuminance = left + right;
+        if (rowLuminance <= 0.0) {
+            return 0.0;
+        }
+        const float leftProbability = left / rowLuminance;
         int column;
         if (u.x < leftProbability) {
             u.x = u.x / leftProbability;
@@ -398,29 +234,46 @@ bool sampleTextureQuad(Emitter emitter, SceneMaterial material, vec2 u, out vec3
             column = 1;
         }
         u = clamp(u, vec2(0.0), vec2(0.99999994));
+
+        // Probability of this level: row probability * column probability = selected luminance / total luminance
+        texelProbability *= (column == 0 ? left : right) / totalLuminance;
         texel = firstChild + ivec2(column, row);
     }
+    return texelProbability;
+}
 
-    // Probability density over the [0, 1] UV square, then over the area of the quad
+// Samples a point on the screen, uniform mode takes the texel under a uniform point, importance mode selects the texel
+// by its luminance; the point is uniform inside the texel in both modes, emitted radiance is the color of the texel, so
+// both modes converge to the same image
+bool sampleScreen(uint samplingMode, int textureIndex, vec2 u, out vec3 lightPoint, out float pdfArea, out vec3 radiance)
+{
     const ivec2 baseSize = textureSize(uMaterialTextures[nonuniformEXT(textureIndex)], 0);
-    const vec3 texelColor = texelFetch(uMaterialTextures[nonuniformEXT(textureIndex)], texel, 0).rgb;
-    const float averageLuminance = texelLuminance(textureIndex, ivec2(0), levelCount - 1);
-    const vec3 quadCross = cross(dPdu, dPdv);
-    const float pdfUv = luminance(texelColor) / averageLuminance;
-    pdfArea = pdfUv / length(quadCross);
+    const float texelCount = float(baseSize.x * baseSize.y);
 
-    const vec2 uv = (vec2(texel) + u) / vec2(baseSize);
-    lightPoint = p0 + (uv.x - t0.x) * dPdu + (uv.y - t0.y) * dPdv;
-
-    lightNormal = normalize(quadCross);
-    if (dot(lightNormal, mat3(transform.normalMatrix) * readVec3(geometryInfo.attributeOffsets[kNormalAttributeIndex] +
-        i0 * kVec3Size)) < 0.0) {
-        lightNormal = -lightNormal;
+    ivec2 texel;
+    float texelProbability;
+    if (samplingMode == kSamplingUniform) {
+        const vec2 scaledU = u * vec2(baseSize);
+        texel = min(ivec2(scaledU), baseSize - 1);
+        u = clamp(scaledU - vec2(texel), vec2(0.0), vec2(0.99999994));
+        texelProbability = 1.0 / texelCount;
+    } else {
+        texelProbability = selectTexelByLuminance(textureIndex, u, texel);
     }
 
-    // Radiance of the selected texel (the value the probability was built from)
-    radiance = material.emissiveColor.rgb * material.emissiveStrength * texelColor * scene.ambientColor.w;
-    return pdfArea > 0.0;
+    radiance = texelFetch(uMaterialTextures[nonuniformEXT(textureIndex)], texel, 0).rgb * scene.ambientColor.w;
+    if (texelProbability <= 0.0 || all(equal(radiance, vec3(0.0)))) {
+        return false;
+    }
+
+    // UV to world position is affine on the planar screen
+    const vec2 uv = (vec2(texel) + u) / vec2(baseSize);
+    lightPoint = scene.screenOrigin.xyz + uv.x * scene.screenAxisU.xyz + uv.y * scene.screenAxisV.xyz;
+
+    // Density over the [0, 1] UV square, then over the area of the screen
+    const float screenArea = length(cross(scene.screenAxisU.xyz, scene.screenAxisV.xyz));
+    pdfArea = texelProbability * texelCount / screenArea;
+    return true;
 }
 
 // Moved the ray origin out of the surface along the geometric normal, so the shadow ray doesn't hit the surface it
@@ -596,74 +449,61 @@ void main()
     if (material.metallicMap >= 0) {
         metallic = sampleTexture(material.metallicMap, uv).r;
     }
-    if (material.metallicRoughnessMap >= 0) {
-        const vec4 metallicRoughness = sampleTexture(material.metallicRoughnessMap, uv);
-        roughness = metallicRoughness.g;
-        metallic = metallicRoughness.b;
-    }
     roughness = clamp(roughness, 0.04, 1.0);
 
-    // Estimate the light of every emitter with Monte Carlo integration over its surface:
+    // Estimate the light of the screen with Monte Carlo integration over its surface:
     // Lo = 1/N * sum(brdf * emitted radiance * visibility * cos(surface) * cos(light) / (distance^2 * pdfArea))
     const vec3 hitPosition = gl_WorldRayOriginEXT + gl_WorldRayDirectionEXT * gl_HitTEXT;
     const vec3 shadowRayOrigin = offsetRayOrigin(hitPosition, geometricNormal);
     const uvec2 pixel = gl_LaunchIDEXT.xy;
-    const uint emitterCount = scene.lightInfo.x;
     const uint samplesPerPixel = scene.lightInfo.y;
     const uint samplingMode = frameData.frameInfo.z;
-    vec3 Lo = vec3(0.0);
-    for (uint emitterIndex = 0; emitterIndex < emitterCount; ++emitterIndex) {
-        const Emitter emitter = emitters[emitterIndex];
-        const SceneMaterial emitterMaterial = materials[emitter.objectId];
-        const bool useTextureImportance =
-        samplingMode == kSamplingTextureImportance && (emitter.flags & kEmitterFlagTextureQuad) != 0;
+    const int imageTextureIndex = scene.imageTextureIds[frameData.frameInfo.w];
 
-        vec3 lightSum = vec3(0.0);
-        for (uint sampleIndex = 0; sampleIndex < samplesPerPixel; ++sampleIndex) {
-            // Every frame, emitter and sample uses a different index of the sequence, so the accumulated frames add
-            // new sample points instead of repeating the same ones
-            const uint sequenceIndex = frameData.frameInfo.x * samplesPerPixel + sampleIndex;
-            const vec2 emitterShift = fract(float(emitterIndex) * vec2(0.5545497, 0.3085170));
-            const vec2 u = fract(sampleBlueNoise2D(pixel, sequenceIndex) + emitterShift);
+    // Screen emits from its front side (cross(v edge, u edge) looks into the room)
+    const vec3 screenNormal = normalize(cross(scene.screenAxisV.xyz, scene.screenAxisU.xyz));
 
-            vec3 lightPoint;
-            vec3 lightNormal;
-            float pdfArea;
-            vec3 radiance;
-            const bool validSample =
-            useTextureImportance ?
-            sampleTextureQuad(emitter, emitterMaterial, u, lightPoint, lightNormal, pdfArea, radiance) :
-            sampleEmitterTriangle(emitter, emitterMaterial, samplingMode, u, lightPoint, lightNormal,
-                    pdfArea, radiance);
-            if (!validSample) {
-                continue;
-            }
+    vec3 lightSum = vec3(0.0);
+    for (uint sampleIndex = 0; sampleIndex < samplesPerPixel; ++sampleIndex) {
+        // Every frame and sample uses a different index of the sequence, so the accumulated frames add new sample
+        // points instead of repeating the same ones
+        const uint sequenceIndex = frameData.frameInfo.x * kMaxSamplesPerPixel + sampleIndex;
+        const vec2 u = sampleBlueNoise2D(pixel, sequenceIndex);
 
-            const vec3 toLight = lightPoint - hitPosition;
-            const float distanceSquared = dot(toLight, toLight);
-            const vec3 L = toLight * inversesqrt(distanceSquared);
-
-            // Point must be in front of the surface (shading and geometric normal) and the emitter must face the
-            // surface. Shadow ray is traced only for the samples that can contribute.
-            const float NdotL = dot(N, L);
-            const float cosLight = dot(lightNormal, -L);
-            if (NdotL <= 0.0 || cosLight <= 0.0 || dot(geometricNormal, L) <= 0.0) {
-                continue;
-            }
-            if (!isLightPointVisible(shadowRayOrigin, lightPoint)) {
-                continue;
-            }
-
-            // Area density is converted to solid angle density with distance^2 / cos(light)
-            const float geometryTerm = NdotL * cosLight / (distanceSquared * pdfArea);
-            lightSum += cookTorrance(N, V, L, albedo, roughness, metallic) * radiance * geometryTerm;
+        vec3 lightPoint;
+        float pdfArea;
+        vec3 radiance;
+        if (!sampleScreen(samplingMode, imageTextureIndex, u, lightPoint, pdfArea, radiance)) {
+            continue;
         }
-        Lo += lightSum / float(max(samplesPerPixel, 1u));
-    }
 
-    // Constant ambient term (the room is closed, so it is only a small fill light). Emissive surfaces also show their
-    // emission (without the emissive scale, so the image and the coals keep their colors) and are not filtered.
-    const vec3 visibleEmission = emissionAt(material, uv);
+        const vec3 toLight = lightPoint - hitPosition;
+        const float distanceSquared = dot(toLight, toLight);
+        const vec3 L = toLight * inversesqrt(distanceSquared);
+
+        // Point must be in front of the surface (shading and geometric normal) and the screen must face the surface
+        // Shadow ray is traced only for the samples that can contribute
+        const float NdotL = dot(N, L);
+        const float cosLight = dot(screenNormal, -L);
+        if (NdotL <= 0.0 || cosLight <= 0.0 || dot(geometricNormal, L) <= 0.0) {
+            continue;
+        }
+        if (!isLightPointVisible(shadowRayOrigin, lightPoint)) {
+            continue;
+        }
+
+        // Area density is converted to solid angle density with "distance^2 / cos(light)"
+        const float geometryTerm = NdotL * cosLight / (distanceSquared * pdfArea);
+        lightSum += cookTorrance(N, V, L, albedo, roughness, metallic) * radiance * geometryTerm;
+    }
+    const vec3 Lo = lightSum / float(max(samplesPerPixel, 1u));
+
+    // Constant ambient term
+    const int emissiveMap = objectId == scene.lightInfo.x ? imageTextureIndex : material.emissiveMap;
+    vec3 visibleEmission = material.emissiveColor.rgb;
+    if (emissiveMap >= 0) {
+        visibleEmission *= sampleTexture(emissiveMap, uv).rgb;
+    }
     const bool isEmissive = any(greaterThan(visibleEmission, vec3(0.0)));
     payload.radiance = Lo + albedo * scene.ambientColor.rgb + visibleEmission;
     payload.hitDistance = gl_HitTEXT;

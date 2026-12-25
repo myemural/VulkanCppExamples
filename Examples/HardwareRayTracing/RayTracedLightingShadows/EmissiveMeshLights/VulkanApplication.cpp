@@ -21,7 +21,7 @@
 #include "VulkanAccelerationStructure.h"
 #include "VulkanShaderModule.h"
 
-namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures
+namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::emissive_mesh_lights
 {
 using namespace constants;
 using namespace common::asset_manager;
@@ -278,24 +278,10 @@ void VulkanApplication::BuildScene()
             storeTexture(kMetalRoughnessTexture, kMetalRoughnessTexturePath, VK_FORMAT_R8G8B8A8_UNORM);
     metalMaterial.metallicMap =
             storeTexture(kMetalMetallicTexture, kMetalMetallicTexturePath, VK_FORMAT_R8G8B8A8_UNORM);
+    metalMaterial.uvScale = 2.0f;
 
     // Blue noise texture is not used by a material, the closest hit shader reads it with its texture ID
     blueNoiseTextureId_ = storeTexture(kBlueNoiseTexture, kBlueNoiseTexturePath, VK_FORMAT_R8G8B8A8_UNORM);
-
-    // TV screen image texture, it is stored with mipmaps, because the texture importance sampling walks down the mip
-    // chain, this only works with power of two sizes
-    Material tvScreenMaterial;
-    tvScreenMaterial.albedoColor = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
-    tvScreenMaterial.emissiveColor = glm::vec4(1.0f);
-    tvScreenMaterial.emissiveStrength = kTvScreenStrength;
-    tvScreenMaterial.emissiveMap = storeTexture(kTvScreenTexture, kTvScreenTexturePath, VK_FORMAT_R8G8B8A8_SRGB, true);
-    tvScreenMaterial.roughness = 0.3f;
-    tvScreenMaterial.metallic = 0.0f;
-
-    Material tvFrameMaterial;
-    tvFrameMaterial.albedoColor = glm::vec4(0.02f, 0.02f, 0.02f, 1.0f);
-    tvFrameMaterial.roughness = 0.3f;
-    tvFrameMaterial.metallic = 0.0f;
 
     auto rootBuilder = SceneObjectBuilder(*scene_, kRootObject);
 
@@ -321,12 +307,12 @@ void VulkanApplication::BuildScene()
             .AddChild(SceneObjectBuilder(*scene_, kMetalSphereObject)
                               .WithBuiltinMesh(BuiltinMeshType::SPHERE)
                               .WithMaterial(metalMaterial)
-                              .WithPosition(glm::vec3(-1.8f, 0.7f, -1.2f))
+                              .WithPosition(glm::vec3(-1.9f, 0.7f, -2.4f))
                               .WithScale(glm::vec3{1.4f}))
             .AddChild(SceneObjectBuilder(*scene_, kMetalCubeObject)
                               .WithBuiltinMesh(BuiltinMeshType::CUBE)
                               .WithMaterial(metalMaterial)
-                              .WithPosition(glm::vec3(1.9f, 0.5f, -0.8f))
+                              .WithPosition(glm::vec3(1.9f, 0.5f, -2.4f))
                               .WithEulerAngles(glm::vec3{0.0f, 25.0f, 0.0f})
                               .WithScale(glm::vec3{1.0f}));
 
@@ -347,6 +333,7 @@ void VulkanApplication::BuildScene()
                                      .WithScale(objectInfo.scale));
     }
 
+    // glTF models
     const auto& lanternModel = assetManager_->Get(assetManager_->Load<GltfModelAsset>(kLanternModelPath));
     GltfToSceneObjectConverter converter{*scene_, kTextureSampler};
     for (std::size_t i = 0; i < kLeftLanternPositions.size(); ++i) {
@@ -361,23 +348,7 @@ void VulkanApplication::BuildScene()
                                      .WithScale(glm::vec3(0.1f)));
     }
 
-    // TV on the back wall
-    rootBuilder
-            .AddChild(SceneObjectBuilder(*scene_, kTvFrameObject)
-                              .WithBuiltinMesh(BuiltinMeshType::CUBE)
-                              .WithMaterial(tvFrameMaterial)
-                              .WithPosition(kTvFramePosition)
-                              .WithScale(kTvFrameScale))
-            .AddChild(SceneObjectBuilder(*scene_, kTvScreenObject)
-                              .WithBuiltinMesh(BuiltinMeshType::PLANE)
-                              .WithMaterial(tvScreenMaterial)
-                              .WithPosition(kTvScreenPosition)
-                              .WithEulerAngles(glm::vec3{90.0f, 0.0f, 0.0f})
-                              .WithScale(glm::vec3{kTvScreenSize.x, 1.0f, kTvScreenSize.y}));
-
     scene_->AddRootObject(rootBuilder.Build());
-
-    tvScreenObjectId_ = scene_->FindObjectByName(kTvScreenObject)->GetObjectId();
 }
 
 void VulkanApplication::CreateAccelerationStructures() const
@@ -734,10 +705,6 @@ void VulkanApplication::InitInputSystem()
                 samplingMode_ = EmitterSamplingMode::FLUX_TRIANGLE;
                 std::cout << "Emitter sampling: Flux Triangle" << std::endl;
                 break;
-            case GLFW_KEY_3:
-                samplingMode_ = EmitterSamplingMode::TEXTURE_IMPORTANCE;
-                std::cout << "Emitter sampling: Texture Importance" << std::endl;
-                break;
             case GLFW_KEY_B:
                 bilateralFilterEnabled_ = !bilateralFilterEnabled_;
                 std::cout << "Bilateral filter: " << (bilateralFilterEnabled_ ? "Enabled" : "Disabled") << std::endl;
@@ -1016,12 +983,10 @@ void VulkanApplication::BuildEmitters()
         }
         emissiveTriangleCount += lightTriangleCount;
 
-        // Only the TV screen is a planar quad with UVs in [0, 1], texture importance sampling is used only there
         EmitterGpu emitter{};
         emitter.objectId = range.objectId;
         emitter.aliasOffset = static_cast<std::uint32_t>(aliasEntries.size());
         emitter.triangleCount = range.triangleCount;
-        emitter.flags = range.objectId == kEmitterFlagTextureQuad;
         emitters.push_back(emitter);
 
         aliasEntries.resize(aliasEntries.size() + range.triangleCount);
@@ -1212,4 +1177,4 @@ void VulkanApplication::ProcessInput() const
     }
 }
 
-} // namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::mesh_lights_emissive_textures
+} // namespace examples::hardware_ray_tracing::ray_traced_lighting_shadows::emissive_mesh_lights
