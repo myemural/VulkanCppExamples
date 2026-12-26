@@ -43,11 +43,11 @@ In this example, Temporal Anti-Aliasing (TAA) has been implemented: Sub-pixel ji
 
 ## Shader Status
 
-| Shader Type | Status             | Notes                |
-|-------------|--------------------|----------------------|
-| GLSL        | :white_check_mark: |                      |
-| HLSL        | :x:                | Will be implemented. |
-| Slang       | :x:                | Will be implemented. |
+| Shader Type                                                                             | Status             | Notes                |
+|-----------------------------------------------------------------------------------------|--------------------|----------------------|
+| [GLSL](/Shaders/PostProcessingEffects/AntiAliasingTechniques/TemporalAntiAliasing/glsl) | :white_check_mark: |                      |
+| HLSL                                                                                    | :x:                | Will be implemented. |
+| Slang                                                                                   | :x:                | Will be implemented. |
 
 ## Theoretical Background
 
