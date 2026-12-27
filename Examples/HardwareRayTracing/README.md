@@ -49,7 +49,19 @@ This section contains Vulkan examples that related to hardware-accelerated real-
 
 ## [Acceleration Structure Management](/Examples/HardwareRayTracing/AccelerationStructureManagement)
 
-TBD
+- Enabling ray tracing support of the scene API with the scene config
+- Building one BLAS for each unique mesh and one TLAS instance for each renderable scene object
+- Fetching and interpolating vertex normals from the scene geometry buffer (16-bit indices) in the closest hit shader
+- Cook-Torrance direct lighting without shadows in the closest hit shader
+- Loading a glTF model into a ray traced scene with the scene API
+- Fetching and interpolating normals, tangents and texture coordinates of the hit triangle in the closest hit shader
+- Building the TBS basis in world-space and applying normal mapping in the closest hit shader
+- Rebuilding the TLAS every frame with the new transforms of the moving scene objects (BLASes stay same)
+- Writing the instance buffer in the GPU timeline with `vkCmdUpdateBuffer`, so one instance buffer and one TLAS are enough for all frames in flight
+- Taking the transforms of the hit objects from the TLAS instances (`gl_ObjectToWorldEXT`, `gl_WorldToObjectEXT`) for correct lighting
+- Enabling the `VK_KHR_ray_tracing_position_fetch` extension and its features
+- Reading the vertex positions of the hit triangle with `gl_HitTriangleVertexPositionsEXT`
+- Calculating the flat face normal from the fetched positions without the geometry buffer and geometry info buffer
 
 ## [Ray Traced Lighting and Shadows](/Examples/HardwareRayTracing/RayTracedLightingShadows)
 
