@@ -16,7 +16,6 @@
 #include "SceneObjectBuilder.h"
 #include "ShaderLoader.h"
 #include "TextureLoader.h"
-#include "TimeUtils.h"
 #include "VulkanAccelerationStructure.h"
 #include "VulkanShaderModule.h"
 
@@ -563,7 +562,7 @@ void VulkanApplication::InitInputSystem()
             case GLFW_KEY_B:
                 bilateralFilterEnabled_ = !bilateralFilterEnabled_;
                 std::cout << "Bilateral filter: " << (bilateralFilterEnabled_ ? "Enabled" : "Disabled") << std::endl;
-                return;
+                break;
             case GLFW_KEY_SPACE:
                 animationPaused_ = !animationPaused_;
                 std::cout << "Animation: " << (animationPaused_ ? "Paused" : "Running") << std::endl;

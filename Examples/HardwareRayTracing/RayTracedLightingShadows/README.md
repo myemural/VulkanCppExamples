@@ -22,6 +22,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `EmissiveMeshLights`
 8. [Textured Area Lights with Luminance Importance Sampling](/Examples/HardwareRayTracing/RayTracedLightingShadows/TexturedAreaLights)
    - `TexturedAreaLights`
+9. [Ray Traced Ambient Occlusion with À-Trous Wavelet Filter Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedAmbientOcclusion)
+   - `RayTracedAmbientOcclusion`
 
 ## Architecture of the Subsection
 
