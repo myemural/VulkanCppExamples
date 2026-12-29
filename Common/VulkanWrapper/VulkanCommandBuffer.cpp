@@ -159,6 +159,16 @@ void VulkanCommandBuffer::CopyBufferToImage(const std::shared_ptr<VulkanBuffer>&
                            regions.empty() ? nullptr : regions.data());
 }
 
+void VulkanCommandBuffer::CopyImage(const std::shared_ptr<VulkanImage>& srcImage,
+                                    const VkImageLayout& srcImageLayout,
+                                    const std::shared_ptr<VulkanImage>& dstImage,
+                                    const VkImageLayout& dstImageLayout,
+                                    const std::vector<VkImageCopy>& regions) const
+{
+    vkCmdCopyImage(handle_, srcImage->GetHandle(), srcImageLayout, dstImage->GetHandle(), dstImageLayout,
+                   regions.size(), regions.empty() ? nullptr : regions.data());
+}
+
 void VulkanCommandBuffer::UpdateBuffer(const std::shared_ptr<VulkanBuffer>& dstBuffer,
                                        VkDeviceSize dstOffset,
                                        VkDeviceSize dataSize,

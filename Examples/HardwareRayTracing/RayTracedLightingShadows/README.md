@@ -24,6 +24,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `TexturedAreaLights`
 9. [Ray Traced Ambient Occlusion with À-Trous Wavelet Filter Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedAmbientOcclusion)
    - `RayTracedAmbientOcclusion`
+10. [Temporal Reprojection Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/TemporalReprojectionDenoising)
+    - `TemporalReprojectionDenoising`
 
 ## Architecture of the Subsection
 

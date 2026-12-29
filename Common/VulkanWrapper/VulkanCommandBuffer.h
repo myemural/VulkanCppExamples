@@ -77,6 +77,12 @@ public:
                                       const VkImageLayout& imageLayout,
                                       const std::vector<VkBufferImageCopy>& regions) const;
 
+    COMMON_API void CopyImage(const std::shared_ptr<VulkanImage>& srcImage,
+                              const VkImageLayout& srcImageLayout,
+                              const std::shared_ptr<VulkanImage>& dstImage,
+                              const VkImageLayout& dstImageLayout,
+                              const std::vector<VkImageCopy>& regions) const;
+
     COMMON_API void UpdateBuffer(const std::shared_ptr<VulkanBuffer>& dstBuffer,
                                  VkDeviceSize dstOffset,
                                  VkDeviceSize dataSize,

@@ -375,6 +375,7 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Emissive Mesh Lights with Flux-Weighted Triangle](/Examples/HardwareRayTracing/RayTracedLightingShadows/EmissiveMeshLights)
   - [Textured Area Lights with Luminance Importance Sampling](/Examples/HardwareRayTracing/RayTracedLightingShadows/TexturedAreaLights)
   - [Ray Traced Ambient Occlusion with À-Trous Wavelet Filter Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedAmbientOcclusion)
+  - [Temporal Reprojection Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/TemporalReprojectionDenoising)
 
 ## Environment Support
 
