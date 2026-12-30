@@ -26,6 +26,8 @@ The examples in this subsection, listed from easy to complex, are as follows:
    - `RayTracedAmbientOcclusion`
 10. [Temporal Reprojection Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/TemporalReprojectionDenoising)
     - `TemporalReprojectionDenoising`
+11. [Stochastic Light Selection for Many Shadowed Lights](/Examples/HardwareRayTracing/RayTracedLightingShadows/StochasticLightSelection)
+    - `StochasticLightSelection`
 
 ## Architecture of the Subsection
 

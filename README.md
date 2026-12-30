@@ -376,6 +376,7 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Textured Area Lights with Luminance Importance Sampling](/Examples/HardwareRayTracing/RayTracedLightingShadows/TexturedAreaLights)
   - [Ray Traced Ambient Occlusion with À-Trous Wavelet Filter Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedAmbientOcclusion)
   - [Temporal Reprojection Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/TemporalReprojectionDenoising)
+  - [Stochastic Light Selection for Many Shadowed Lights](/Examples/HardwareRayTracing/RayTracedLightingShadows/StochasticLightSelection)
 
 ## Environment Support
 
