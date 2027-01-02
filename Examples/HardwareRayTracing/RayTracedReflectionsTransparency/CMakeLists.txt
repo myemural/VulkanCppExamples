@@ -1,0 +1,6 @@
+set(SUBCATEGORY_NAME RayTracedReflectionsTransparency)
+
+add_subdirectory(Base)
+include_directories(Base)
+
+add_subdirectory(RayTracedMirrorReflections)

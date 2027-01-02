@@ -108,3 +108,7 @@ This section contains Vulkan examples that related to hardware-accelerated real-
 - Combining the probabilities of the light, triangle and point selections into one area density
 - Using the same flux pass for the mesh lights and the area lights
 - Keeping the cost of a pixel constant (one shadow ray for each sample) while the light count grows
+
+## [Ray Traced Reflections and Transparency](/Examples/HardwareRayTracing/RayTracedReflectionsTransparency)
+
+TBD

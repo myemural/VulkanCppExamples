@@ -161,7 +161,7 @@ vec2 r2Sequence(uint sampleIndex)
 // the samples of a pixel are well distributed in every frame and the error is spread as high frequency noise
 vec2 sampleBlueNoise2D(uvec2 pixel, uint sampleIndex)
 {
-    const uint textureIndex = scene.lightInfo.z;
+    const uint textureIndex = scene.lightInfo.y;
     const ivec2 texel = ivec2(pixel % uvec2(textureSize(uMaterialTextures[textureIndex], 0)));
     const vec2 blueNoise = texelFetch(uMaterialTextures[textureIndex], texel, 0).rg;
     return fract(blueNoise + r2Sequence(sampleIndex));

@@ -378,6 +378,8 @@ Every example has its own directory and CMake target. You can build what you wan
   - [Ray Traced Ambient Occlusion with À-Trous Wavelet Filter Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/RayTracedAmbientOcclusion)
   - [Temporal Reprojection Denoising](/Examples/HardwareRayTracing/RayTracedLightingShadows/TemporalReprojectionDenoising)
   - [Stochastic Light Selection for Many Shadowed Lights](/Examples/HardwareRayTracing/RayTracedLightingShadows/StochasticLightSelection)
+- **[Ray Traced Reflections and Transparency](/Examples/HardwareRayTracing/RayTracedReflectionsTransparency)**
+  - [Mirror Reflections with HDR Environment Sky and Iterative Tracing](/Examples/HardwareRayTracing/RayTracedReflectionsTransparency/RayTracedMirrorReflections)
 
 ## Environment Support
 
